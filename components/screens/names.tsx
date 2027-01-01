@@ -1,4 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { Column, PrimaryButton, Screen, Title } from "@/components/ui";
+import { renamePair } from "@/lib/supabase/pairs";
 import { MAX_NAME_LENGTH, namesReady } from "@/lib/session";
 import type { ScreenProps } from "./types";
 
@@ -7,8 +11,10 @@ const FIELDS = [
   { person: "b", label: "Second person" },
 ] as const;
 
-export function NamesScreen({ state, dispatch }: ScreenProps) {
+export function NamesScreen({ state, dispatch, account }: ScreenProps) {
   const ready = namesReady(state.names);
+  const team = account.team;
+  const [error, setError] = useState(false);
 
   return (
     <Screen>
@@ -18,12 +24,38 @@ export function NamesScreen({ state, dispatch }: ScreenProps) {
           First names are enough. They&apos;re only used here, to show whose turn it is and who
           said what.
         </p>
+        {team && (
+          <p className="max-w-[40ch] text-[17px] leading-normal text-muted">
+            Changing these renames this team. For a different relationship,{" "}
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "goTeams" })}
+              className="cursor-pointer bg-transparent p-0 text-accent underline underline-offset-4"
+            >
+              start a new team
+            </button>
+            .
+          </p>
+        )}
       </Column>
 
       <form
         className="flex min-w-0 flex-[1_1_360px] flex-col gap-4.5"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
+          if (!ready) return;
+          const [a, b] = team?.partners ?? [];
+          const changed = team && (a?.name !== state.names.a.trim() || b?.name !== state.names.b.trim());
+          if (changed) {
+            try {
+              setError(false);
+              await renamePair(team.id, state.names);
+              await account.refresh();
+            } catch {
+              setError(true);
+              return;
+            }
+          }
           dispatch({ type: "confirmNames" });
         }}
       >
@@ -46,6 +78,11 @@ export function NamesScreen({ state, dispatch }: ScreenProps) {
             />
           </div>
         ))}
+        {error && (
+          <p role="alert" className="text-[15px] text-accent">
+            The new names didn&apos;t save. Check your connection and try again.
+          </p>
+        )}
         <PrimaryButton type="submit" disabled={!ready}>
           Pick a topic
         </PrimaryButton>
