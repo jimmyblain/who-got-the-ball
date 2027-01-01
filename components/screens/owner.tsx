@@ -117,7 +117,7 @@ function CheckInPlan({ ballId, account }: { ballId: string; account: Account }) 
 
   if (status === "saved") {
     return (
-      <section className="flex flex-col gap-2 rounded-md border border-line bg-surface p-[clamp(18px,2.4vw,26px)]">
+      <section className="flex animate-rise flex-col gap-2 rounded-md border border-line bg-surface p-[clamp(18px,2.4vw,26px)]">
         <h2 className="font-display text-[28px] leading-none font-extrabold uppercase">Check-in set</h2>
         <p className="text-base leading-normal text-muted">
           {describePlan(frequency, weekday, time)}. Give it ten minutes, then come back here and say whether the ball
