@@ -71,6 +71,10 @@ export type SessionAction =
   | { type: "addCategory"; name: string }
   | { type: "pickScenario"; id: string }
   | { type: "addScenario"; text: string }
+  | { type: "renameCategory"; slug: string; name: string }
+  | { type: "removeCategory"; slug: string }
+  | { type: "renameScenario"; id: string; text: string }
+  | { type: "removeScenario"; id: string }
   | { type: "confirmTopic" }
   | { type: "beginTurn" }
   | { type: "answer"; key: QuestionKey; value: string }
@@ -234,6 +238,51 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         scenarioId: id,
       };
     }
+
+    // Editing the couple's own topics. Built-in ones can't be changed.
+    case "renameCategory": {
+      const name = action.name.trim().slice(0, MAX_TOPIC_LENGTH);
+      if (!name) return state;
+      return {
+        ...state,
+        custom: {
+          ...state.custom,
+          categories: state.custom.categories.map((c) => (c.slug === action.slug ? { ...c, name } : c)),
+        },
+      };
+    }
+
+    case "removeCategory": {
+      const picked = state.categorySlug === action.slug;
+      return {
+        ...state,
+        custom: {
+          categories: state.custom.categories.filter((c) => c.slug !== action.slug),
+          scenarios: state.custom.scenarios.filter((s) => s.categorySlug !== action.slug),
+        },
+        categorySlug: picked ? null : state.categorySlug,
+        scenarioId: picked ? null : state.scenarioId,
+      };
+    }
+
+    case "renameScenario": {
+      const text = action.text.trim().slice(0, MAX_SCENARIO_LENGTH);
+      if (!text) return state;
+      return {
+        ...state,
+        custom: {
+          ...state.custom,
+          scenarios: state.custom.scenarios.map((s) => (s.id === action.id ? { ...s, text } : s)),
+        },
+      };
+    }
+
+    case "removeScenario":
+      return {
+        ...state,
+        custom: { ...state.custom, scenarios: state.custom.scenarios.filter((s) => s.id !== action.id) },
+        scenarioId: state.scenarioId === action.id ? null : state.scenarioId,
+      };
 
     case "confirmTopic":
       if (!currentScenario(state)) return state;

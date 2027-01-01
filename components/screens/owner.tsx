@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Column, OptionRow, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/ui";
+import { Bouncing, Column, GoogleButton, OptionRow, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/ui";
 import type { Account } from "@/lib/account";
 import { signInWithGoogle } from "@/lib/supabase/auth";
 import { saveCheckInPlan, setEmailReminders, type Frequency } from "@/lib/supabase/saved";
@@ -76,7 +76,9 @@ export function BallScreen({ state, dispatch, account }: ScreenProps) {
           state.saved.ballId ? (
             <CheckInPlan ballId={state.saved.ballId} account={account} />
           ) : (
-            <p className="text-base text-muted">Saving&hellip;</p>
+            <div className="rounded-md border border-line bg-surface p-[clamp(18px,2.4vw,26px)]">
+              <Bouncing label="Saving who has the ball" />
+            </div>
           )
         ) : account.enabled && account.status === "guest" ? (
           <SaveLater />
@@ -208,15 +210,15 @@ function SaveLater() {
       <p className="text-[15px] leading-normal text-muted">
         Sign in to save this and pick a regular time to check whether the ball stayed put.
       </p>
-      <SecondaryButton
-        disabled={starting}
+      <GoogleButton
+        label="Continue with Google"
+        className="self-start"
+        busy={starting}
         onClick={() => {
           setStarting(true);
           signInWithGoogle("/").catch(() => setStarting(false));
         }}
-      >
-        {starting ? "Opening Google…" : "Continue with Google"}
-      </SecondaryButton>
+      />
     </section>
   );
 }

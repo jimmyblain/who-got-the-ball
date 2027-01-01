@@ -32,6 +32,7 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
   const [running, setRunning] = useState(false);
   // Once the timer starts, the screen turns into the timer view.
   const [talking, setTalking] = useState(false);
+  const [endedEarly, setEndedEarly] = useState(false);
 
   // The timer stops by itself at 0:00.
   const ticking = running && left > 0;
@@ -49,6 +50,7 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
 
   const startTalking = () => {
     setLeft(TIMER_SECONDS);
+    setEndedEarly(false);
     setRunning(true);
     setTalking(true);
   };
@@ -71,6 +73,12 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
         left={left}
         ticking={ticking}
         onToggle={() => setRunning((r) => !r)}
+        ended={endedEarly}
+        onEnd={() => {
+          setEndedEarly(true);
+          setRunning(false);
+          setLeft(0);
+        }}
         onBack={() => {
           setRunning(false);
           setTalking(false);
@@ -207,7 +215,9 @@ function TimerView({
   rows,
   left,
   ticking,
+  ended,
   onToggle,
+  onEnd,
   onBack,
   starter,
   endButtons,
@@ -216,7 +226,9 @@ function TimerView({
   rows: ReturnType<typeof answerRows>;
   left: number;
   ticking: boolean;
+  ended: boolean;
   onToggle: () => void;
+  onEnd: () => void;
   onBack: () => void;
   starter: ReactNode;
   endButtons: ReactNode;
@@ -253,13 +265,14 @@ function TimerView({
         </h1>
         {done ? (
           <p className="max-w-[34ch] text-lg leading-normal" aria-live="polite">
-            That&apos;s two minutes. Take a breath.
+            {ended ? "Timer stopped. Take a breath." : "That's two minutes. Take a breath."}
           </p>
         ) : (
           <div className="max-w-[40ch] text-left">{starter}</div>
         )}
         <div className="flex flex-wrap justify-center gap-2">
           {!done && <SecondaryButton onClick={onToggle}>{ticking ? "Pause" : "Resume"}</SecondaryButton>}
+          {!done && <SecondaryButton onClick={onEnd}>End timer early</SecondaryButton>}
           <SecondaryButton onClick={onBack}>Back to your answers</SecondaryButton>
         </div>
         {done && <div className="flex w-full max-w-[420px] flex-col gap-3 text-left">{endButtons}</div>}

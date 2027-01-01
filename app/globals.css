@@ -31,3 +31,23 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
+
+/* Bouncing ball used while saving (components/ui.tsx, Bouncing). */
+@keyframes wgtb-bounce {
+  0%, 100% { transform: translateY(0) scale(1.08, 0.9); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  12% { transform: translateY(-6px) scale(1, 1); }
+  50% { transform: translateY(-58px) scale(0.96, 1.04); animation-timing-function: cubic-bezier(0.65, 0, 0.8, 0.4); }
+}
+@keyframes wgtb-shadow {
+  0%, 100% { opacity: 1; transform: scaleX(1); }
+  50% { opacity: 0.4; transform: scaleX(0.55); }
+}
+@keyframes wgtb-fade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.wgtb-bounce { animation: wgtb-bounce 0.9s infinite; }
+.wgtb-shadow { animation: wgtb-shadow 0.9s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wgtb-bounce, .wgtb-shadow { animation: wgtb-fade 1.6s ease-in-out infinite; }
+}

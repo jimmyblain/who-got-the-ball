@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { OptionRow, PrimaryButton, SecondaryButton } from "@/components/ui";
 import type { Turn } from "@/lib/session";
-import { checkIn, closeBall, listBalls, nextCheckIn, type BallWithHistory } from "@/lib/supabase/saved";
+import {
+  checkIn,
+  deleteBall,
+  deleteConversation,
+  listBalls,
+  listLooseConversations,
+  nextCheckIn,
+  type BallWithHistory,
+  type PastConversation,
+} from "@/lib/supabase/saved";
 import { describePlan } from "./owner";
 import type { ScreenProps } from "./types";
 
@@ -17,6 +26,7 @@ function fmtDate(iso: string | Date) {
 export function HomeScreen({ state, dispatch, account }: ScreenProps) {
   const team = account.team;
   const [balls, setBalls] = useState<BallWithHistory[] | null>(null);
+  const [loose, setLoose] = useState<PastConversation[]>([]);
   const [failed, setFailed] = useState(false);
   // "Due" is judged against the time this screen opened.
   const [now] = useState(() => Date.now());
@@ -24,7 +34,9 @@ export function HomeScreen({ state, dispatch, account }: ScreenProps) {
   const load = useCallback(async () => {
     if (!team) return;
     try {
-      setBalls(await listBalls(team.id));
+      const [b, c] = await Promise.all([listBalls(team.id), listLooseConversations(team.id)]);
+      setBalls(b);
+      setLoose(c);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -60,17 +72,22 @@ export function HomeScreen({ state, dispatch, account }: ScreenProps) {
         <p role="alert" className="text-base text-accent">
           Couldn&apos;t load this. Check your connection and refresh.
         </p>
-      ) : !balls || balls.length === 0 ? (
+      ) : (!balls || balls.length === 0) && loose.length === 0 ? (
         <p className="max-w-[48ch] border-t border-line pt-5 text-lg leading-normal text-muted">
           Nothing here yet. Once you&apos;ve talked something through and named who has the ball, it shows up here
           with its check-ins.
         </p>
       ) : (
-        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
-          {balls.map((ball) => (
-            <BallCard key={ball.id} ball={ball} name={name} now={now} onChanged={load} />
-          ))}
-        </ul>
+        <>
+          {balls && balls.length > 0 && (
+            <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
+              {balls.map((ball) => (
+                <BallCard key={ball.id} ball={ball} name={name} now={now} onChanged={load} />
+              ))}
+            </ul>
+          )}
+          {loose.length > 0 && <LooseConversations items={loose} onChanged={load} />}
+        </>
       )}
     </main>
   );
@@ -164,12 +181,15 @@ function BallCard({
             Check in now
           </SecondaryButton>
           <SecondaryButton
+            className="text-accent"
             disabled={busy}
             onClick={() => {
-              if (window.confirm("Stop tracking this one? It comes off this list.")) run(() => closeBall(ball.id));
+              if (window.confirm("Delete this, with its check-ins and the conversation it came from? This can't be undone.")) {
+                void run(() => deleteBall(ball));
+              }
             }}
           >
-            Stop tracking
+            Delete
           </SecondaryButton>
         </div>
       )}
@@ -205,5 +225,50 @@ function BallCard({
         </details>
       )}
     </li>
+  );
+}
+
+/** Conversations saved before anyone was named as owner. */
+function LooseConversations({ items, onChanged }: { items: PastConversation[]; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-display text-[28px] leading-none font-extrabold uppercase">Talked about, no owner yet</h2>
+      <ul className="flex flex-col border-t border-line">
+        {items.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3">
+            <span className="min-w-0">
+              <span className="text-[17px] font-medium">{c.topic_text}</span>
+              <span className="text-muted"> · {fmtDate(c.created_at)}</span>
+            </span>
+            <SecondaryButton
+              className="text-accent"
+              disabled={busy === c.id}
+              onClick={async () => {
+                if (!window.confirm("Delete this conversation and both sets of answers? This can't be undone.")) return;
+                setBusy(c.id);
+                setError(false);
+                try {
+                  await deleteConversation(c.id);
+                  await onChanged();
+                } catch {
+                  setError(true);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              Delete
+            </SecondaryButton>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="text-[15px] text-accent">
+          That didn&apos;t delete. Try again.
+        </p>
+      )}
+    </section>
   );
 }

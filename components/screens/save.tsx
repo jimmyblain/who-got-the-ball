@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Column, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/ui";
+import { Bouncing, Column, GoogleButton, Screen, SecondaryButton, Title } from "@/components/ui";
 import { signInWithGoogle } from "@/lib/supabase/auth";
 import type { ScreenProps } from "./types";
 
@@ -17,8 +17,9 @@ export function SaveScreen({ dispatch, account }: ScreenProps) {
   if (account.status !== "guest") {
     return (
       <Screen>
-        <Column>
+        <Column className="gap-8">
           <Title>Saving your conversation</Title>
+          <Bouncing label={account.status === "loading" ? "Checking your account" : "Saving what you both said"} />
         </Column>
       </Screen>
     );
@@ -43,8 +44,10 @@ export function SaveScreen({ dispatch, account }: ScreenProps) {
             Sign-in didn&apos;t go through. You can try again.
           </p>
         )}
-        <PrimaryButton
-          disabled={starting}
+        <GoogleButton
+          label="Continue with Google"
+          className="self-start"
+          busy={starting}
           onClick={() => {
             setStarting(true);
             setFailed(false);
@@ -53,9 +56,7 @@ export function SaveScreen({ dispatch, account }: ScreenProps) {
               setFailed(true);
             });
           }}
-        >
-          {starting ? "Opening Google…" : "Continue with Google"}
-        </PrimaryButton>
+        />
         <SecondaryButton onClick={() => dispatch({ type: "continueToOwner" })}>Not now, keep going without saving</SecondaryButton>
       </Column>
     </Screen>

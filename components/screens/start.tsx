@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { PrimaryButton, Screen, SecondaryButton } from "@/components/ui";
-import { signInWithGoogle } from "@/lib/supabase/auth";
 import { listBalls, nextCheckIn } from "@/lib/supabase/saved";
 import type { ScreenProps } from "./types";
 
@@ -15,7 +14,6 @@ const STEPS = [
 export function StartScreen({ state, dispatch, account }: ScreenProps) {
   const team = account.team;
   const [due, setDue] = useState(0);
-  const [starting, setStarting] = useState(false);
 
   // Check-ins that have come due show up here, so the reminder lives in the app.
   useEffect(() => {
@@ -73,17 +71,6 @@ export function StartScreen({ state, dispatch, account }: ScreenProps) {
         </PrimaryButton>
         {welcome && due === 0 && (
           <SecondaryButton onClick={() => dispatch({ type: "goHome" })}>See who has what</SecondaryButton>
-        )}
-        {account.enabled && account.status === "guest" && (
-          <SecondaryButton
-            disabled={starting}
-            onClick={() => {
-              setStarting(true);
-              signInWithGoogle("/").catch(() => setStarting(false));
-            }}
-          >
-            {starting ? "Opening Google…" : "Have an account? Sign in with Google"}
-          </SecondaryButton>
         )}
       </section>
     </Screen>
