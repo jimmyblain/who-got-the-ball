@@ -10,12 +10,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The app is being rebuilt from scratch, feature by feature, as a **one-device** experience: two partners take turns on the same device, each privately answers who holds the ball (Who / Why / Expectation), then both see their answers side by side and talk it through.
 
-- No accounts, no database, no API routes. Session state lives in the browser (later also `localStorage` for resume).
+- Guests need no account: session state lives in the browser. Accounts are optional (Google sign-in through Supabase) and are needed to save a session, name an owner and plan check-ins.
 - All quiz content (categories, scenarios, answer options) lives in `lib/content.ts`, shaped like the old `categories` / `scenarios` tables so it can move back into a database later.
 - "Who" answers use the two partners' names (`player_a` / `player_b` keys), so answers compare directly.
 - Build order and decisions: the "Who's Got The Ball: one-phone MVP" doc in the project. The first release ends at the reveal; the shift (action + phrase) comes right after.
 
-The previous two-account app (Supabase auth, partner linking, sessions, check-ins) is preserved on the `archive/v1-two-account` branch. Don't reintroduce Supabase, auth or partner linking unless asked; when two-device play returns it will be rebuilt on top of this MVP.
+The previous two-account app is preserved on the `archive/v1-two-account` branch. Its tables (`profiles`, `sessions`, `session_responses`, `session_actions`, `check_ins`, `categories`, `scenarios`) still sit in the database but are unused: build only on the new tables.
+
+## Accounts and database (Supabase)
+
+- One account per couple for now: a `team` has two `partners` (slot 0 = `player_a`, slot 1 = `player_b`), and `team_users` says which sign-ins can open it. Partner records are kept apart from sign-ins so each partner can link their own account later.
+- Schema lives in `supabase/migrations/`. Apply new migrations to the dev database with the Supabase MCP (`apply_migration`), commit the same SQL with the version it was given, and regenerate `lib/supabase/database.types.ts`. Every table has row level security limited to team members; keep it that way.
+- The Supabase project `oaqbghxdopbfsmbzltxi` is the **dev** database (test data only). A separate live project gets created at launch.
+- `lib/supabase/client.ts` (client components), `lib/supabase/server.ts` (server), `lib/supabase/auth.ts` (`signInWithGoogle`, `signOut`), `lib/supabase/teams.ts` (team helpers). `proxy.ts` refreshes the sign-in cookie; `app/auth/callback` finishes Google sign-in.
+- Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Without them accounts switch off and the guest flow still works.
 
 ## Key files
 
@@ -58,4 +66,4 @@ Visual direction is **Dusk**: deep plum background with a soft coral accent. Tok
 
 ## Deployment
 
-Hosted on Vercel, connected to the GitHub repo, auto-deploys on push to `main`. Pull requests get preview deployments. The MVP needs no environment variables.
+Hosted on Vercel, connected to the GitHub repo. `main` deploys the live site; the `dev` branch is the dev site (who-got-the-ball-git-dev-jimmy-blains-projects.vercel.app). New work goes into `dev` first and moves to `main` once approved. Pull requests get preview deployments.
