@@ -69,7 +69,7 @@ export function HomeScreen({ state, dispatch, account }: ScreenProps) {
       {account.status === "loading" || (team && balls === null && !failed) ? (
         <p className="text-base text-muted">Loading&hellip;</p>
       ) : failed ? (
-        <p role="alert" className="text-base text-accent">
+        <p role="alert" className="animate-appear text-base text-accent">
           Couldn&apos;t load this. Check your connection and refresh.
         </p>
       ) : (!balls || balls.length === 0) && loose.length === 0 ? (
@@ -80,7 +80,7 @@ export function HomeScreen({ state, dispatch, account }: ScreenProps) {
       ) : (
         <>
           {balls && balls.length > 0 && (
-            <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
+            <ul className="wgtb-stagger grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
               {balls.map((ball) => (
                 <BallCard key={ball.id} ball={ball} name={name} now={now} onChanged={load} />
               ))}
@@ -194,7 +194,7 @@ function BallCard({
         </div>
       )}
       {error && (
-        <p role="alert" className="text-[15px] text-accent">
+        <p role="alert" className="animate-appear text-[15px] text-accent">
           That didn&apos;t save. Try again.
         </p>
       )}
@@ -265,7 +265,7 @@ function LooseConversations({ items, onChanged }: { items: PastConversation[]; o
         ))}
       </ul>
       {error && (
-        <p role="alert" className="text-[15px] text-accent">
+        <p role="alert" className="animate-appear text-[15px] text-accent">
           That didn&apos;t delete. Try again.
         </p>
       )}

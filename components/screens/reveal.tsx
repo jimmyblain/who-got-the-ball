@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PrimaryButton, SecondaryButton, Tag } from "@/components/ui";
+import { withTransition } from "@/lib/motion";
 import { CONVERSATION_STARTERS, QUESTIONS, picked, questionOptions } from "@/lib/content";
 import type { SessionState } from "@/lib/session";
 import type { ScreenProps } from "./types";
@@ -43,16 +44,23 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
   }, [ticking]);
 
   // Each view is a new "page": start at the top and focus its title.
-  useEffect(() => {
+  const firstView = useRef(true);
+  useLayoutEffect(() => {
+    if (firstView.current) {
+      firstView.current = false;
+      return;
+    }
     window.scrollTo(0, 0);
     document.querySelector<HTMLElement>("[data-screen-title]")?.focus({ preventScroll: true });
   }, [talking]);
 
   const startTalking = () => {
-    setLeft(TIMER_SECONDS);
-    setEndedEarly(false);
-    setRunning(true);
-    setTalking(true);
+    withTransition(() => {
+      setLeft(TIMER_SECONDS);
+      setEndedEarly(false);
+      setRunning(true);
+      setTalking(true);
+    });
   };
 
   const starter = (
@@ -79,10 +87,12 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
           setRunning(false);
           setLeft(0);
         }}
-        onBack={() => {
-          setRunning(false);
-          setTalking(false);
-        }}
+        onBack={() =>
+          withTransition(() => {
+            setRunning(false);
+            setTalking(false);
+          })
+        }
         starter={starter}
         endButtons={endButtons}
       />
@@ -120,7 +130,7 @@ export function RevealScreen({ state, dispatch, account }: ScreenProps) {
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="wgtb-stagger">
             {rows.map((r) => (
               <tr key={r.q.key} className="border-b border-line align-top">
                 <th scope="row" className="py-4.5 font-normal">
@@ -178,7 +188,7 @@ function AnswerList({ items, size = "md" }: { items: string[]; size?: "sm" | "md
 function Starter({ phrase, onNext }: { phrase: string; onNext: () => void }) {
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-[19px] leading-[1.4] font-medium" aria-live="polite">
+      <p key={phrase} className="animate-appear text-[19px] leading-[1.4] font-medium" aria-live="polite">
         &ldquo;{phrase}&rdquo;
       </p>
       <button
@@ -196,12 +206,12 @@ function WhyTwoMinutes() {
   return (
     <details className="group border-t border-line pt-3">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-mono text-xs tracking-[0.1em] text-ink uppercase">
-        <span aria-hidden="true" className="text-accent group-open:rotate-90">
+        <span aria-hidden="true" className="text-accent transition-transform duration-300 ease-soft group-open:rotate-90">
           ›
         </span>
         Why two minutes?
       </summary>
-      <p className="pt-1 text-[15px] leading-normal text-muted">
+      <p className="animate-appear pt-1 text-[15px] leading-normal text-muted">
         Two minutes keeps you on this one thing. Share how you saw it and how it felt for you, not what went wrong
         before. You don&apos;t have to fix it all now. The point is to hear each other, and stopping on time keeps it
         from growing into something bigger.
@@ -264,7 +274,7 @@ function TimerView({
           {clock}
         </h1>
         {done ? (
-          <p className="max-w-[34ch] text-lg leading-normal" aria-live="polite">
+          <p className="max-w-[34ch] animate-rise text-lg leading-normal" aria-live="polite">
             {ended ? "Timer stopped. Take a breath." : "That's two minutes. Take a breath."}
           </p>
         ) : (
@@ -275,7 +285,11 @@ function TimerView({
           {!done && <SecondaryButton onClick={onEnd}>End timer early</SecondaryButton>}
           <SecondaryButton onClick={onBack}>Back to your answers</SecondaryButton>
         </div>
-        {done && <div className="flex w-full max-w-[420px] flex-col gap-3 text-left">{endButtons}</div>}
+        {done && (
+          <div className="flex w-full max-w-[420px] animate-rise flex-col gap-3 text-left [animation-delay:120ms]">
+            {endButtons}
+          </div>
+        )}
       </section>
 
       {side(1, "order-3")}

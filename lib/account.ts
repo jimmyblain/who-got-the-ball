@@ -98,7 +98,14 @@ export function useAccount(): Account {
     return () => data.subscription.unsubscribe();
   }, [refresh]);
 
-  const team = selected === null ? null : (teams.find((t) => t.id === selected) ?? teams[0] ?? null);
+  // Nothing chosen yet: the first pair. A pair that was just made may not be in the
+  // list until the refresh finishes, so never fall back to a different pair then.
+  const team =
+    selected === undefined
+      ? (teams[0] ?? null)
+      : selected === null
+        ? null
+        : (teams.find((t) => t.id === selected) ?? null);
 
   return { enabled: accountsEnabled, status, user, teams, team, signinFailed, refresh, selectTeam };
 }

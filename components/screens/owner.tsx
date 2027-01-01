@@ -26,7 +26,7 @@ export function OwnerScreen({ state, dispatch }: ScreenProps) {
       </Column>
 
       <Column className="gap-2">
-        <div role="radiogroup" aria-label="Who has the ball" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label="Who has the ball" className="wgtb-stagger flex flex-col gap-2">
           {([0, 1] as const).map((slot) => (
             <OptionRow
               key={slot}
@@ -154,7 +154,7 @@ function CheckInPlan({ ballId, account }: { ballId: string; account: Account }) 
       <p className="text-[15px] leading-normal text-muted">
         Pick a regular time to ask: does the ball still sit with the same person?
       </p>
-      <div role="radiogroup" aria-label="How often" className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label="How often" className="wgtb-stagger flex flex-col gap-2">
         {(["weekly", "biweekly"] as const).map((f) => (
           <OptionRow
             key={f}
@@ -190,7 +190,7 @@ function CheckInPlan({ ballId, account }: { ballId: string; account: Account }) 
         Email us a reminder too
       </label>
       {status === "failed" && (
-        <p role="alert" className="text-[15px] text-accent">
+        <p role="alert" className="animate-appear text-[15px] text-accent">
           That didn&apos;t save. Check your connection and try again.
         </p>
       )}

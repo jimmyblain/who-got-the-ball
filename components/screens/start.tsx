@@ -58,7 +58,7 @@ export function StartScreen({ state, dispatch, account }: ScreenProps) {
             </span>
           </button>
         )}
-        <ol className="border-t border-line">
+        <ol className="wgtb-stagger border-t border-line">
           {STEPS.map((step, i) => (
             <li key={step} className="grid grid-cols-[40px_minmax(0,1fr)] border-b border-line py-3 text-base">
               <span className="pt-[3px] font-mono text-xs text-accent">{String(i + 1).padStart(2, "0")}</span>

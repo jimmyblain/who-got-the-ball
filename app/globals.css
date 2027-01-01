@@ -14,6 +14,21 @@
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-barlow-condensed), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* Motion: soft, unhurried easing so things settle rather than snap. */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-glide: cubic-bezier(0.65, 0, 0.35, 1);
+  --animate-rise: wgtb-rise 520ms var(--ease-soft) both;
+  --animate-appear: wgtb-appear 360ms var(--ease-soft) both;
+
+  @keyframes wgtb-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes wgtb-appear {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
 }
 
 html {
@@ -26,6 +41,88 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/*
+ * Every control eases between states (hover, picked, disabled) instead of
+ * flipping, and gives a little under a press.
+ */
+@layer base {
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  summary {
+    transition-property: color, background-color, border-color, border-width, opacity, transform, translate, scale, filter;
+    transition-duration: 240ms;
+    transition-timing-function: var(--ease-soft);
+  }
+  button:not(:disabled):active {
+    transform: scale(0.985);
+    transition-duration: 90ms;
+  }
+}
+
+/*
+ * Moving between steps: the old screen drifts up and fades, the new one rises
+ * into place (components/session-app.tsx starts a view transition). The top bar
+ * and the topic band stay put.
+ */
+::view-transition-old(root) {
+  animation: wgtb-leave 180ms var(--ease-glide) both;
+}
+::view-transition-new(root) {
+  /* Only fades: the columns inside rise on their own (.wgtb-screen below). */
+  animation: wgtb-fade-in 340ms var(--ease-soft) 150ms both;
+}
+@keyframes wgtb-leave {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+.wgtb-header { view-transition-name: wgtb-header; }
+.wgtb-topic { view-transition-name: wgtb-topic; }
+::view-transition-group(wgtb-header),
+::view-transition-group(wgtb-topic) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-soft);
+}
+
+/*
+ * The columns of a new screen rise in one after the other.
+ */
+.wgtb-screen > main > :is(section, aside) {
+  animation: var(--animate-rise);
+}
+.wgtb-screen > main > :nth-child(2) {
+  animation-delay: 90ms;
+}
+.wgtb-screen > main > :nth-child(3) {
+  animation-delay: 180ms;
+}
+/* During a step change, wait for the old screen to clear first. */
+:root:active-view-transition .wgtb-screen > main > :is(section, aside) {
+  animation-delay: 150ms;
+}
+:root:active-view-transition .wgtb-screen > main > :nth-child(2) {
+  animation-delay: 240ms;
+}
+:root:active-view-transition .wgtb-screen > main > :nth-child(3) {
+  animation-delay: 330ms;
+}
+
+/* A list whose items arrive one after another. */
+.wgtb-stagger > * {
+  animation: var(--animate-rise);
+}
+.wgtb-stagger > :nth-child(2) { animation-delay: 45ms; }
+.wgtb-stagger > :nth-child(3) { animation-delay: 90ms; }
+.wgtb-stagger > :nth-child(4) { animation-delay: 135ms; }
+.wgtb-stagger > :nth-child(5) { animation-delay: 180ms; }
+.wgtb-stagger > :nth-child(6) { animation-delay: 225ms; }
+.wgtb-stagger > :nth-child(7) { animation-delay: 270ms; }
+.wgtb-stagger > :nth-child(8) { animation-delay: 315ms; }
+.wgtb-stagger > :nth-child(9) { animation-delay: 360ms; }
+.wgtb-stagger > :nth-child(10) { animation-delay: 405ms; }
+.wgtb-stagger > :nth-child(n + 11) { animation-delay: 450ms; }
 
 :focus-visible {
   outline: 2px solid var(--color-accent);
@@ -50,4 +147,20 @@ body {
 .wgtb-shadow { animation: wgtb-shadow 0.9s infinite; }
 @media (prefers-reduced-motion: reduce) {
   .wgtb-bounce, .wgtb-shadow { animation: wgtb-fade 1.6s ease-in-out infinite; }
+  /* Keep gentle fades, drop the movement. */
+  .wgtb-screen > main > :is(section, aside),
+  .wgtb-stagger > *,
+  .animate-rise,
+  .animate-appear {
+    animation-name: wgtb-fade-in !important;
+  }
+  button:not(:disabled):active { transform: none; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-name: wgtb-fade-in;
+  }
+  ::view-transition-old(root) { animation-direction: reverse; }
+}
+@keyframes wgtb-fade-in {
+  from { opacity: 0; }
 }

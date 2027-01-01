@@ -168,13 +168,15 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     // The couple's own topics saved to their account, merged with any made this visit.
     case "loadCustom": {
-      const haveCat = new Set(state.custom.categories.map((c) => c.dbId).filter(Boolean));
-      const haveScn = new Set(state.custom.scenarios.map((s) => s.dbId).filter(Boolean));
+      // The account's saved topics replace any saved ones held here (they may be
+      // another team's); topics written but not yet saved stay.
+      const unsavedCats = state.custom.categories.filter((c) => !c.dbId);
+      const unsavedScns = state.custom.scenarios.filter((s) => !s.dbId);
       return {
         ...state,
         custom: {
-          categories: [...state.custom.categories, ...action.custom.categories.filter((c) => !haveCat.has(c.dbId))],
-          scenarios: [...state.custom.scenarios, ...action.custom.scenarios.filter((s) => !haveScn.has(s.dbId))],
+          categories: [...action.custom.categories, ...unsavedCats],
+          scenarios: [...action.custom.scenarios, ...unsavedScns],
         },
       };
     }
