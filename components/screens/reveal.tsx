@@ -21,7 +21,9 @@ function answerRows(state: SessionState) {
   });
 }
 
-export function RevealScreen({ state, dispatch }: ScreenProps) {
+export function RevealScreen({ state, dispatch, account }: ScreenProps) {
+  // Guests are asked to sign in (and save) before naming the owner and planning.
+  const decideOwner = () => dispatch({ type: "decideOwner", askToSave: account.enabled && account.status === "guest" });
   const rows = answerRows(state);
   const anyCommon = rows.some((r) => r.same);
 
@@ -56,7 +58,7 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
   );
   const endButtons = (
     <>
-      <PrimaryButton onClick={() => dispatch({ type: "decideOwner" })}>Decide who has the ball</PrimaryButton>
+      <PrimaryButton onClick={() => decideOwner()}>Decide who has the ball</PrimaryButton>
       <SecondaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</SecondaryButton>
     </>
   );
@@ -147,7 +149,7 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
           <WhyTwoMinutes />
           <PrimaryButton onClick={startTalking}>Start the timer</PrimaryButton>
         </section>
-        <SecondaryButton onClick={() => dispatch({ type: "decideOwner" })}>Already talked? Decide who has the ball</SecondaryButton>
+        <SecondaryButton onClick={() => decideOwner()}>Already talked? Decide who has the ball</SecondaryButton>
         <SecondaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</SecondaryButton>
       </aside>
     </main>

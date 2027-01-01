@@ -16,16 +16,22 @@ import {
  * nothing is sent anywhere.
  *
  * Flow: start → names → topic → pass (person one) → turn → pass (person two)
- * → turn → reveal → owner (name who has the ball) → ball (the result).
- * The same "pass" screen is used before each turn.
+ * → turn → reveal → [save: sign-in prompt for guests] → owner (name who has the ball)
+ * → ball (the result, plus a check-in plan when signed in). "home" lists a signed-in
+ * couple's balls and check-ins. The same "pass" screen is used before each turn.
+ *
+ * The state is kept in sessionStorage (lib/persist.ts), so a refresh or the trip out
+ * to Google sign-in and back doesn't lose it.
  */
 
-export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal" | "owner" | "ball";
+export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal" | "save" | "owner" | "ball" | "home";
 
 export type Turn = 0 | 1;
 
 /** A scenario the couple wrote themselves, inside a built-in or their own topic. */
-export type CustomScenario = Scenario & { categorySlug: string };
+export type CustomScenario = Scenario & { categorySlug: string; dbId?: string };
+
+export type CustomCategory = { slug: string; name: string; dbId?: string };
 
 export type SessionState = {
   step: Step;
@@ -37,7 +43,7 @@ export type SessionState = {
    * (kept when you pick another topic) so they can come back to them; once accounts
    * exist these are what gets saved to the profile.
    */
-  custom: { categories: { slug: string; name: string }[]; scenarios: CustomScenario[] };
+  custom: { categories: CustomCategory[]; scenarios: CustomScenario[] };
   /** Whose turn it is: 0 = first person (names.a), 1 = second person (names.b). */
   turn: Turn;
   /** Index into QUESTIONS for the current turn. */
@@ -45,10 +51,20 @@ export type SessionState = {
   answers: [Answers, Answers];
   /** Who the two of them agreed has the ball, after talking it through. */
   owner: Turn | null;
+  /** Database ids once this conversation and its ball are saved to an account. */
+  saved: { conversationId?: string; ballId?: string };
 };
 
 export type SessionAction =
+  | { type: "restore"; state: SessionState }
   | { type: "start" }
+  | { type: "goHome" }
+  | { type: "useTeamNames"; names: { a: string; b: string } }
+  | { type: "loadCustom"; custom: SessionState["custom"] }
+  | { type: "linkCustom"; categories: Record<string, string>; scenarios: Record<string, string> }
+  | { type: "savedConversation"; id: string }
+  | { type: "savedBall"; id: string }
+  | { type: "continueToOwner" }
   | { type: "setName"; person: "a" | "b"; value: string }
   | { type: "confirmNames" }
   | { type: "pickCategory"; slug: string }
@@ -60,7 +76,7 @@ export type SessionAction =
   | { type: "answer"; key: QuestionKey; value: string }
   | { type: "next" }
   | { type: "back" }
-  | { type: "decideOwner" }
+  | { type: "decideOwner"; askToSave: boolean }
   | { type: "pickOwner"; owner: Turn }
   | { type: "confirmOwner" }
   | { type: "anotherTopic" }
@@ -80,6 +96,7 @@ export const initialState: SessionState = {
   question: 0,
   answers: [emptyAnswers(), emptyAnswers()],
   owner: null,
+  saved: {},
 };
 
 export function namesReady(names: SessionState["names"]): boolean {
@@ -118,8 +135,51 @@ export function currentPicks(state: SessionState): string[] {
 
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
+    case "restore":
+      return action.state;
+
     case "start":
       return { ...state, step: "names" };
+
+    case "goHome":
+      return { ...initialState, step: "home", names: state.names, custom: state.custom };
+
+    // A signed-in couple's names come from their team, so they don't retype them.
+    case "useTeamNames":
+      if (namesReady(state.names)) return state;
+      return { ...state, names: action.names };
+
+    // The couple's own topics saved to their account, merged with any made this visit.
+    case "loadCustom": {
+      const haveCat = new Set(state.custom.categories.map((c) => c.dbId).filter(Boolean));
+      const haveScn = new Set(state.custom.scenarios.map((s) => s.dbId).filter(Boolean));
+      return {
+        ...state,
+        custom: {
+          categories: [...state.custom.categories, ...action.custom.categories.filter((c) => !haveCat.has(c.dbId))],
+          scenarios: [...state.custom.scenarios, ...action.custom.scenarios.filter((s) => !haveScn.has(s.dbId))],
+        },
+      };
+    }
+
+    case "linkCustom":
+      return {
+        ...state,
+        custom: {
+          categories: state.custom.categories.map((c) => ({ ...c, dbId: c.dbId ?? action.categories[c.slug] })),
+          scenarios: state.custom.scenarios.map((s) => ({ ...s, dbId: s.dbId ?? action.scenarios[s.id] })),
+        },
+      };
+
+    case "savedConversation":
+      return { ...state, saved: { ...state.saved, conversationId: action.id } };
+
+    case "savedBall":
+      return { ...state, saved: { ...state.saved, ballId: action.id } };
+
+    case "continueToOwner":
+      if (state.step !== "save") return state;
+      return { ...state, step: "owner" };
 
     case "setName":
       return {
@@ -145,7 +205,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       if (!name) return state;
       const existing = allCategories(state).find((c) => c.name.toLowerCase() === name.toLowerCase());
       if (existing) return { ...state, categorySlug: existing.slug, scenarioId: null };
-      const slug = `custom-${state.custom.categories.length + 1}`;
+      const slug = `custom-${Date.now().toString(36)}`;
       return {
         ...state,
         custom: { ...state.custom, categories: [...state.custom.categories, { slug, name }] },
@@ -164,7 +224,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       if (!category || !text) return state;
       const existing = category.scenarios.find((s) => s.text.toLowerCase() === text.toLowerCase());
       if (existing) return { ...state, scenarioId: existing.id };
-      const id = `custom-scenario-${state.custom.scenarios.length + 1}`;
+      const id = `custom-scenario-${Date.now().toString(36)}`;
       return {
         ...state,
         custom: {
@@ -177,7 +237,15 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case "confirmTopic":
       if (!currentScenario(state)) return state;
-      return { ...state, step: "pass", turn: 0, question: 0, answers: [emptyAnswers(), emptyAnswers()] };
+      return {
+        ...state,
+        step: "pass",
+        turn: 0,
+        question: 0,
+        answers: [emptyAnswers(), emptyAnswers()],
+        owner: null,
+        saved: {},
+      };
 
     case "beginTurn":
       return { ...state, step: "turn", question: 0 };
@@ -219,7 +287,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case "decideOwner":
       if (state.step !== "reveal") return state;
-      return { ...state, step: "owner" };
+      return { ...state, step: action.askToSave ? "save" : "owner" };
 
     case "pickOwner":
       if (state.step !== "owner") return state;
