@@ -1,31 +1,88 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Kicker, PrimaryButton, SecondaryButton, Tag } from "@/components/ui";
-import { CONVERSATION_STARTERS, QUESTIONS, findScenario, questionOptions } from "@/lib/content";
+import { useEffect, useState, type ReactNode } from "react";
+import { PrimaryButton, SecondaryButton, Tag } from "@/components/ui";
+import { CONVERSATION_STARTERS, QUESTIONS, picked, questionOptions } from "@/lib/content";
+import type { SessionState } from "@/lib/session";
 import type { ScreenProps } from "./types";
 
 const TIMER_SECONDS = 120;
 
-export function RevealScreen({ state, dispatch }: ScreenProps) {
+/** Each question with both people's answers as readable labels. */
+function answerRows(state: SessionState) {
   const { names, answers } = state;
-
-  const rows = QUESTIONS.map((q) => {
+  return QUESTIONS.map((q) => {
     const options = questionOptions(q.key, names);
-    const label = (key?: string) => options.find((o) => o.key === key)?.label ?? "";
-    const a = answers[0][q.key];
-    const b = answers[1][q.key];
-    return { q, a: label(a), b: label(b), same: a !== undefined && a === b };
+    const labels = (keys: string[]) => keys.map((k) => options.find((o) => o.key === k)?.label ?? k);
+    const a = picked(answers[0], q.key);
+    const b = picked(answers[1], q.key);
+    // For multi-select questions, one shared pick is enough to count as common ground.
+    return { q, a: labels(a), b: labels(b), same: a.some((k) => b.includes(k)) };
   });
+}
+
+export function RevealScreen({ state, dispatch }: ScreenProps) {
+  const rows = answerRows(state);
   const anyCommon = rows.some((r) => r.same);
 
+  const [phrase, setPhrase] = useState(0);
+  const [left, setLeft] = useState(TIMER_SECONDS);
+  const [running, setRunning] = useState(false);
+  // Once the timer starts, the screen turns into the timer view.
+  const [talking, setTalking] = useState(false);
+
+  // The timer stops by itself at 0:00.
+  const ticking = running && left > 0;
+  useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [ticking]);
+
+  // Each view is a new "page": start at the top and focus its title.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>("[data-screen-title]")?.focus({ preventScroll: true });
+  }, [talking]);
+
+  const startTalking = () => {
+    setLeft(TIMER_SECONDS);
+    setRunning(true);
+    setTalking(true);
+  };
+
+  const starter = (
+    <Starter phrase={CONVERSATION_STARTERS[phrase]} onNext={() => setPhrase((p) => (p + 1) % CONVERSATION_STARTERS.length)} />
+  );
+  const endButtons = (
+    <>
+      <PrimaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</PrimaryButton>
+      <SecondaryButton onClick={() => dispatch({ type: "reset" })}>We&apos;re done, clear our answers</SecondaryButton>
+    </>
+  );
+
+  if (talking) {
+    return (
+      <TimerView
+        state={state}
+        rows={rows}
+        left={left}
+        ticking={ticking}
+        onToggle={() => setRunning((r) => !r)}
+        onBack={() => {
+          setRunning(false);
+          setTalking(false);
+        }}
+        starter={starter}
+        endButtons={endButtons}
+      />
+    );
+  }
+
+  const { names } = state;
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-wrap items-start gap-[clamp(28px,4vw,56px)] px-[clamp(20px,4vw,56px)] pt-[clamp(28px,5vw,64px)] pb-10">
       <section className="flex min-w-0 flex-[999_1_540px] flex-col">
-        <span className="mb-3.5">
-          {/* Keeps the topic in view while the two of you talk it through. */}
-          <Kicker>{findScenario(state.scenarioId)?.text}</Kicker>
-        </span>
         <h1
           tabIndex={-1}
           data-screen-title
@@ -62,8 +119,12 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
                     <Tag kind={r.same ? "common" : "talk"} />
                   </span>
                 </th>
-                <td className="py-4.5 pl-3.5 text-[clamp(16px,1.6vw,20px)] leading-[1.3] font-medium">{r.a}</td>
-                <td className="py-4.5 pl-3.5 text-[clamp(16px,1.6vw,20px)] leading-[1.3] font-medium">{r.b}</td>
+                <td className="py-4.5 pl-3.5">
+                  <AnswerList items={r.a} />
+                </td>
+                <td className="py-4.5 pl-3.5">
+                  <AnswerList items={r.b} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -77,65 +138,131 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
       </section>
 
       <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-4">
-        <TalkItThrough />
-        <PrimaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</PrimaryButton>
-        <SecondaryButton onClick={() => dispatch({ type: "reset" })}>We&apos;re done, clear our answers</SecondaryButton>
+        <section className="flex flex-col gap-4 rounded-md border border-line bg-surface p-[clamp(18px,2.4vw,26px)]">
+          <h2 className="font-display text-[28px] leading-none font-extrabold uppercase">Talk it through</h2>
+          <p className="text-[15px] leading-normal text-muted">
+            Take turns. Try to understand before you respond. If you&apos;re stuck, open with this:
+          </p>
+          {starter}
+          <WhyTwoMinutes />
+          <PrimaryButton onClick={startTalking}>Start the timer</PrimaryButton>
+        </section>
+        {endButtons}
       </aside>
     </main>
   );
 }
 
-function TalkItThrough() {
-  const [phrase, setPhrase] = useState(0);
-  const [left, setLeft] = useState(TIMER_SECONDS);
-  const [running, setRunning] = useState(false);
-
-  // The timer stops by itself at 0:00.
-  const ticking = running && left > 0;
-
-  useEffect(() => {
-    if (!ticking) return;
-    const id = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, [ticking]);
-
-  const toggle = () => {
-    if (ticking) return setRunning(false);
-    if (left === 0) setLeft(TIMER_SECONDS);
-    setRunning(true);
-  };
-
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-  const toggleLabel = ticking ? "Pause" : left === TIMER_SECONDS || left === 0 ? "Start a 2-min timer" : "Resume";
-
+function AnswerList({ items, size = "md" }: { items: string[]; size?: "sm" | "md" }) {
+  const text = size === "md" ? "text-[clamp(16px,1.6vw,20px)]" : "text-[15px] sm:text-[17px]";
   return (
-    <section className="flex flex-col gap-4 rounded-md border border-line bg-surface p-[clamp(18px,2.4vw,26px)]">
-      <h2 className="font-display text-[28px] leading-none font-extrabold uppercase">Talk it through</h2>
-      <p className="text-[15px] leading-normal text-muted">
-        Take turns. Try to understand before you respond. If you&apos;re stuck, open with this:
-      </p>
+    <ul className={`flex flex-col gap-1.5 leading-[1.3] font-medium ${text}`}>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+function Starter({ phrase, onNext }: { phrase: string; onNext: () => void }) {
+  return (
+    <div className="flex flex-col gap-1">
       <p className="text-[19px] leading-[1.4] font-medium" aria-live="polite">
-        &ldquo;{CONVERSATION_STARTERS[phrase]}&rdquo;
+        &ldquo;{phrase}&rdquo;
       </p>
       <button
         type="button"
-        onClick={() => setPhrase((p) => (p + 1) % CONVERSATION_STARTERS.length)}
+        onClick={onNext}
         className="min-h-11 cursor-pointer self-start bg-transparent p-0 font-mono text-xs tracking-[0.1em] text-accent uppercase"
       >
         Another way to start →
       </button>
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5">
-        <span className="font-display text-[40px] leading-none font-bold tabular-nums" aria-label={`Timer ${clock}`}>
-          {clock}
+    </div>
+  );
+}
+
+function WhyTwoMinutes() {
+  return (
+    <details className="group border-t border-line pt-3">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-mono text-xs tracking-[0.1em] text-ink uppercase">
+        <span aria-hidden="true" className="text-accent group-open:rotate-90">
+          ›
         </span>
-        <button
-          type="button"
-          onClick={toggle}
-          className="min-h-11 cursor-pointer rounded-md border-[1.5px] border-ink bg-transparent px-4 font-mono text-xs tracking-[0.1em] text-ink uppercase"
-        >
-          {toggleLabel}
-        </button>
-      </div>
+        Why two minutes?
+      </summary>
+      <p className="pt-1 text-[15px] leading-normal text-muted">
+        Two minutes keeps you on this one thing. Share how you saw it and how it felt for you, not what went wrong
+        before. You don&apos;t have to fix it all now. The point is to hear each other, and stopping on time keeps it
+        from growing into something bigger.
+      </p>
+    </details>
+  );
+}
+
+function TimerView({
+  state,
+  rows,
+  left,
+  ticking,
+  onToggle,
+  onBack,
+  starter,
+  endButtons,
+}: {
+  state: SessionState;
+  rows: ReturnType<typeof answerRows>;
+  left: number;
+  ticking: boolean;
+  onToggle: () => void;
+  onBack: () => void;
+  starter: ReactNode;
+  endButtons: ReactNode;
+}) {
+  const done = left === 0;
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+
+  const side = (person: 0 | 1, className: string) => (
+    <section className={`flex min-w-0 flex-col gap-4 ${className}`}>
+      <h2 className="border-b-[1.5px] border-ink pb-2 font-display text-[26px] leading-none font-extrabold break-words uppercase">
+        {person === 0 ? state.names.a : state.names.b}
+      </h2>
+      {rows.map((r) => (
+        <div key={r.q.key} className="flex flex-col gap-1.5">
+          <span className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">{r.q.revealLabel}</span>
+          <AnswerList items={person === 0 ? r.a : r.b} size="sm" />
+        </div>
+      ))}
     </section>
+  );
+
+  return (
+    <main className="mx-auto grid w-full max-w-[1200px] grid-cols-2 items-start gap-x-[clamp(16px,3vw,48px)] gap-y-8 px-[clamp(20px,4vw,56px)] pt-[clamp(24px,4vw,56px)] pb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
+      {side(0, "order-2 md:order-1")}
+
+      <section className="order-1 col-span-2 flex flex-col items-center gap-5 text-center md:order-2 md:col-span-1">
+        <h1
+          tabIndex={-1}
+          data-screen-title
+          aria-label={done ? "Time's up" : `Timer, ${clock} left`}
+          className="font-display text-[clamp(112px,16vw,220px)] leading-[0.8] font-extrabold tabular-nums outline-none"
+        >
+          {clock}
+        </h1>
+        {done ? (
+          <p className="max-w-[34ch] text-lg leading-normal" aria-live="polite">
+            That&apos;s two minutes. Take a breath.
+          </p>
+        ) : (
+          <div className="max-w-[40ch] text-left">{starter}</div>
+        )}
+        <div className="flex flex-wrap justify-center gap-2">
+          {!done && <SecondaryButton onClick={onToggle}>{ticking ? "Pause" : "Resume"}</SecondaryButton>}
+          <SecondaryButton onClick={onBack}>Back to your answers</SecondaryButton>
+        </div>
+        {done && <div className="flex w-full max-w-[420px] flex-col gap-3 text-left">{endButtons}</div>}
+      </section>
+
+      {side(1, "order-3")}
+    </main>
   );
 }
