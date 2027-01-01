@@ -16,10 +16,11 @@ import {
  * nothing is sent anywhere.
  *
  * Flow: start → names → topic → pass (person one) → turn → pass (person two)
- * → turn → reveal. The same "pass" screen is used before each turn.
+ * → turn → reveal → owner (name who has the ball) → ball (the result).
+ * The same "pass" screen is used before each turn.
  */
 
-export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal";
+export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal" | "owner" | "ball";
 
 export type Turn = 0 | 1;
 
@@ -42,6 +43,8 @@ export type SessionState = {
   /** Index into QUESTIONS for the current turn. */
   question: number;
   answers: [Answers, Answers];
+  /** Who the two of them agreed has the ball, after talking it through. */
+  owner: Turn | null;
 };
 
 export type SessionAction =
@@ -57,6 +60,9 @@ export type SessionAction =
   | { type: "answer"; key: QuestionKey; value: string }
   | { type: "next" }
   | { type: "back" }
+  | { type: "decideOwner" }
+  | { type: "pickOwner"; owner: Turn }
+  | { type: "confirmOwner" }
   | { type: "anotherTopic" }
   | { type: "reset" };
 
@@ -73,6 +79,7 @@ export const initialState: SessionState = {
   turn: 0,
   question: 0,
   answers: [emptyAnswers(), emptyAnswers()],
+  owner: null,
 };
 
 export function namesReady(names: SessionState["names"]): boolean {
@@ -209,6 +216,18 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case "back":
       if (state.step !== "turn" || state.question === 0) return state;
       return { ...state, question: state.question - 1 };
+
+    case "decideOwner":
+      if (state.step !== "reveal") return state;
+      return { ...state, step: "owner" };
+
+    case "pickOwner":
+      if (state.step !== "owner") return state;
+      return { ...state, owner: action.owner };
+
+    case "confirmOwner":
+      if (state.step !== "owner" || state.owner === null) return state;
+      return { ...state, step: "ball" };
 
     case "anotherTopic":
       return {
