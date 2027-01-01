@@ -56,8 +56,8 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
   );
   const endButtons = (
     <>
-      <PrimaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</PrimaryButton>
-      <SecondaryButton onClick={() => dispatch({ type: "reset" })}>We&apos;re done, clear our answers</SecondaryButton>
+      <PrimaryButton onClick={() => dispatch({ type: "decideOwner" })}>Decide who has the ball</PrimaryButton>
+      <SecondaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</SecondaryButton>
     </>
   );
 
@@ -147,7 +147,8 @@ export function RevealScreen({ state, dispatch }: ScreenProps) {
           <WhyTwoMinutes />
           <PrimaryButton onClick={startTalking}>Start the timer</PrimaryButton>
         </section>
-        {endButtons}
+        <SecondaryButton onClick={() => dispatch({ type: "decideOwner" })}>Already talked? Decide who has the ball</SecondaryButton>
+        <SecondaryButton onClick={() => dispatch({ type: "anotherTopic" })}>Talk about something else</SecondaryButton>
       </aside>
     </main>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useReducer, useRef } from "react";
 import { TopicBand } from "@/components/ui";
 import { currentCategory, currentScenario, initialState, sessionReducer } from "@/lib/session";
+import { BallScreen, OwnerScreen } from "./screens/owner";
 import { NamesScreen } from "./screens/names";
 import { PassScreen } from "./screens/pass";
 import { RevealScreen } from "./screens/reveal";
@@ -17,6 +18,8 @@ const SCREENS = {
   pass: PassScreen,
   turn: TurnScreen,
   reveal: RevealScreen,
+  owner: OwnerScreen,
+  ball: BallScreen,
 };
 
 /**
@@ -43,7 +46,7 @@ export function SessionApp() {
   const Current = SCREENS[state.step];
   const category = currentCategory(state);
   const scenario = currentScenario(state);
-  const showTopic = category && scenario && (state.step === "pass" || state.step === "turn" || state.step === "reveal");
+  const showTopic = category && scenario && state.step !== "start" && state.step !== "names" && state.step !== "topic";
 
   return (
     <div className="flex min-h-dvh flex-col">
