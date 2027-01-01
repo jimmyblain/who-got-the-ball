@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { TopicBand } from "@/components/ui";
+import { useAccount } from "@/lib/account";
+import { loadSession, saveSession } from "@/lib/persist";
 import { currentCategory, currentScenario, initialState, sessionReducer } from "@/lib/session";
-import { BallScreen, OwnerScreen } from "./screens/owner";
+import { signOut } from "@/lib/supabase/auth";
+import { loadCustomTopics, saveBall, saveConversation, saveCustomTopics } from "@/lib/supabase/saved";
+import { createTeam } from "@/lib/supabase/teams";
+import { HomeScreen } from "./screens/home";
 import { NamesScreen } from "./screens/names";
+import { BallScreen, OwnerScreen } from "./screens/owner";
 import { PassScreen } from "./screens/pass";
 import { RevealScreen } from "./screens/reveal";
+import { SaveScreen } from "./screens/save";
 import { StartScreen } from "./screens/start";
 import { TopicScreen } from "./screens/topic";
 import { TurnScreen } from "./screens/turn";
@@ -18,8 +25,10 @@ const SCREENS = {
   pass: PassScreen,
   turn: TurnScreen,
   reveal: RevealScreen,
+  save: SaveScreen,
   owner: OwnerScreen,
   ball: BallScreen,
+  home: HomeScreen,
 };
 
 /**
@@ -29,7 +38,73 @@ const SCREENS = {
  */
 export function SessionApp() {
   const [state, dispatch] = useReducer(sessionReducer, initialState);
+  const account = useAccount();
   const isFirstRender = useRef(true);
+  const restored = useRef(false);
+
+  // Pick up where this tab left off (after a refresh or coming back from sign-in).
+  useEffect(() => {
+    const saved = loadSession();
+    if (saved) dispatch({ type: "restore", state: saved });
+    restored.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (restored.current) saveSession(state);
+  }, [state]);
+
+  // A signed-in couple gets their names and their own topics from the account.
+  const team = account.team;
+  useEffect(() => {
+    if (!team) return;
+    loadCustomTopics(team.id)
+      .then((custom) => dispatch({ type: "loadCustom", custom }))
+      .catch(() => {});
+  }, [team]);
+
+  const namesEmpty = !state.names.a && !state.names.b && state.step !== "names";
+  useEffect(() => {
+    const [a, b] = team?.partners ?? [];
+    if (namesEmpty && a && b) dispatch({ type: "useTeamNames", names: { a: a.name, b: b.name } });
+  }, [team, namesEmpty]);
+
+  // Once signed in, save the conversation (and then the ball) as the couple reaches those steps.
+  const [syncError, setSyncError] = useState(false);
+  const syncing = useRef(false);
+  useEffect(() => {
+    if (account.status !== "signed-in" || syncing.current) return;
+    const { step, saved, owner } = state;
+    const needConversation = (step === "save" || step === "owner" || step === "ball") && !saved.conversationId;
+    const needBall = step === "ball" && owner !== null && !saved.ballId;
+    if (!needConversation && !needBall && step !== "save") return;
+
+    syncing.current = true;
+    (async () => {
+      let teamId = account.team?.id;
+      if (!teamId) {
+        teamId = await createTeam(state.names);
+        await account.refresh();
+      }
+      let conversationId = saved.conversationId;
+      if (!conversationId) {
+        const links = await saveCustomTopics(teamId, state);
+        const linkAction = { type: "linkCustom", ...links } as const;
+        dispatch(linkAction);
+        conversationId = await saveConversation(teamId, sessionReducer(state, linkAction));
+        dispatch({ type: "savedConversation", id: conversationId });
+      }
+      if (step === "save") dispatch({ type: "continueToOwner" });
+      if (needBall && owner !== null) {
+        const topic = currentScenario(state)?.text ?? "";
+        dispatch({ type: "savedBall", id: await saveBall(teamId, conversationId, topic, owner) });
+      }
+      setSyncError(false);
+    })()
+      .catch(() => setSyncError(true))
+      .finally(() => {
+        syncing.current = false;
+      });
+  }, [account, state]);
 
   // Each step and question is a new "page": start at the top and move focus to
   // its title so screen readers announce it.
@@ -46,7 +121,9 @@ export function SessionApp() {
   const Current = SCREENS[state.step];
   const category = currentCategory(state);
   const scenario = currentScenario(state);
-  const showTopic = category && scenario && state.step !== "start" && state.step !== "names" && state.step !== "topic";
+  const showTopic = category && scenario && !["start", "names", "topic", "home"].includes(state.step);
+  const signedIn = account.status === "signed-in";
+  const inFlow = !["start", "home"].includes(state.step);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -56,22 +133,54 @@ export function SessionApp() {
           <br />
           the ball
         </span>
-        {state.step !== "start" && (
-          <button
-            type="button"
-            onClick={() => {
-              if (state.step === "names" || window.confirm("Start over? Your names and answers will be cleared.")) {
-                dispatch({ type: "reset" });
-              }
-            }}
-            className="min-h-11 cursor-pointer bg-transparent p-0 font-mono text-xs tracking-[0.1em] text-muted"
-          >
-            START OVER
-          </button>
-        )}
+        <nav className="flex items-center gap-[clamp(14px,3vw,28px)]">
+          {signedIn && state.step !== "home" && !inFlow && (
+            <HeaderButton onClick={() => dispatch({ type: "goHome" })}>WHO HAS WHAT</HeaderButton>
+          )}
+          {signedIn && !inFlow && (
+            <HeaderButton
+              onClick={() => {
+                void signOut().then(() => dispatch({ type: "reset" }));
+              }}
+            >
+              SIGN OUT
+            </HeaderButton>
+          )}
+          {inFlow && (
+            <HeaderButton
+              onClick={() => {
+                if (state.step === "names" || window.confirm("Start over? Your names and answers will be cleared.")) {
+                  dispatch({ type: "reset" });
+                }
+              }}
+            >
+              START OVER
+            </HeaderButton>
+          )}
+          {state.step === "home" && (
+            <HeaderButton onClick={() => dispatch({ type: "reset" })}>BACK</HeaderButton>
+          )}
+        </nav>
       </header>
       {showTopic && <TopicBand category={category.name} scenario={scenario.text} />}
-      <Current state={state} dispatch={dispatch} />
+      {syncError && (
+        <p role="alert" className="border-b border-line px-[clamp(20px,4vw,56px)] py-3 text-[15px] text-accent">
+          Something went wrong saving this to your account. Check your connection, then refresh to try again.
+        </p>
+      )}
+      <Current state={state} dispatch={dispatch} account={account} />
     </div>
+  );
+}
+
+function HeaderButton({ children, onClick }: { children: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-11 cursor-pointer bg-transparent p-0 font-mono text-xs tracking-[0.1em] text-muted"
+    >
+      {children}
+    </button>
   );
 }

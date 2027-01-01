@@ -13,7 +13,7 @@ The app is being rebuilt from scratch, feature by feature, as a **one-device** e
 - Guests need no account: session state lives in the browser. Accounts are optional (Google sign-in through Supabase) and are needed to save a session, name an owner and plan check-ins.
 - All quiz content (categories, scenarios, answer options) lives in `lib/content.ts`, shaped like the old `categories` / `scenarios` tables so it can move back into a database later.
 - "Who" answers use the two partners' names (`player_a` / `player_b` keys), so answers compare directly.
-- Build order and decisions: the "Who's Got The Ball: one-phone MVP" doc in the project. The first release ends at the reveal; the shift (action + phrase) comes right after.
+- Direction and decisions: the "Who's Got The Ball: direction from the Jan 1 product call" doc in the project. After the reveal, the couple names one owner; signed-in couples also set a weekly or every-two-weeks check-in and see how each ball has moved.
 
 The previous two-account app is preserved on the `archive/v1-two-account` branch. Its tables (`profiles`, `sessions`, `session_responses`, `session_actions`, `check_ins`, `categories`, `scenarios`) still sit in the database but are unused: build only on the new tables.
 
@@ -29,7 +29,9 @@ The previous two-account app is preserved on the `archive/v1-two-account` branch
 
 - `components/session-app.tsx`: the whole session runs on one page with `useReducer`. Steps are in-memory state, not routes, so the browser back button can't step into the other person's answers.
 - `lib/session.ts`: the session state machine (`sessionReducer`). Guards live here, e.g. "next" needs an answer and "back" never crosses into the previous person's turn.
-- `components/screens/`: one component per step (start, names, topic, pass, turn, reveal).
+- `components/screens/`: one component per step (start, names, topic, pass, turn, reveal, save, owner/ball, home).
+- `lib/persist.ts`: keeps the session in `sessionStorage`, so a refresh or the trip to Google sign-in and back resumes where it was.
+- `lib/account.ts` (`useAccount`) and `lib/supabase/saved.ts`: the signed-in couple, and saving conversations, balls, check-in plans and check-ins.
 - `components/ui.tsx`: shared Dusk primitives (buttons, option rows, tags, the two-column `Screen`).
 - `lib/content.ts`: categories, scenarios, questions and answer options.
 
