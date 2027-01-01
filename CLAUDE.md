@@ -19,7 +19,7 @@ The previous two-account app is preserved on the `archive/v1-two-account` branch
 
 ## Accounts and database (Supabase)
 
-- One account per couple for now: a `team` has two `partners` (slot 0 = `player_a`, slot 1 = `player_b`), and `team_users` says which sign-ins can open it. Partner records are kept apart from sign-ins so each partner can link their own account later.
+- One sign-in can hold several pairs ("teams" in the UI, one per relationship), switched on the teams screen; the pair in use is remembered per device (`lib/account.ts`). A `team` has two `partners` (slot 0 = `player_a`, slot 1 = `player_b`), and `team_users` says which sign-ins can open it. Partner records are kept apart from sign-ins so each partner can link their own account later.
 - Schema lives in `supabase/migrations/`. Apply new migrations to the dev database with the Supabase MCP (`apply_migration`), commit the same SQL with the version it was given, and regenerate `lib/supabase/database.types.ts`. Every table has row level security limited to team members; keep it that way.
 - The Supabase project `oaqbghxdopbfsmbzltxi` is the **dev** database (test data only). A separate live project gets created at launch.
 - `lib/supabase/client.ts` (client components), `lib/supabase/server.ts` (server), `lib/supabase/auth.ts` (`signInWithGoogle`, `signOut`), `lib/supabase/teams.ts` (team helpers). `proxy.ts` refreshes the sign-in cookie; `app/auth/callback` finishes Google sign-in.
@@ -29,7 +29,7 @@ The previous two-account app is preserved on the `archive/v1-two-account` branch
 
 - `components/session-app.tsx`: the whole session runs on one page with `useReducer`. Steps are in-memory state, not routes, so the browser back button can't step into the other person's answers.
 - `lib/session.ts`: the session state machine (`sessionReducer`). Guards live here, e.g. "next" needs an answer and "back" never crosses into the previous person's turn.
-- `components/screens/`: one component per step (start, names, topic, pass, turn, reveal, save, owner/ball, home).
+- `components/screens/`: one component per step (start, names, topic, pass, turn, reveal, save, owner/ball, home, teams).
 - `lib/persist.ts`: keeps the session in `sessionStorage`, so a refresh or the trip to Google sign-in and back resumes where it was.
 - `lib/account.ts` (`useAccount`) and `lib/supabase/saved.ts`: the signed-in couple, and saving conversations, balls, check-in plans and check-ins.
 - `components/ui.tsx`: shared Dusk primitives (buttons, option rows, tags, the two-column `Screen`).

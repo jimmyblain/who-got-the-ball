@@ -24,7 +24,7 @@ import {
  * to Google sign-in and back doesn't lose it.
  */
 
-export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal" | "save" | "owner" | "ball" | "home";
+export type Step = "start" | "names" | "topic" | "pass" | "turn" | "reveal" | "save" | "owner" | "ball" | "home" | "teams";
 
 export type Turn = 0 | 1;
 
@@ -59,6 +59,9 @@ export type SessionAction =
   | { type: "restore"; state: SessionState }
   | { type: "start" }
   | { type: "goHome" }
+  | { type: "goTeams" }
+  | { type: "switchPair"; names: { a: string; b: string } }
+  | { type: "setNames"; names: { a: string; b: string } }
   | { type: "useTeamNames"; names: { a: string; b: string } }
   | { type: "loadCustom"; custom: SessionState["custom"] }
   | { type: "linkCustom"; categories: Record<string, string>; scenarios: Record<string, string> }
@@ -147,6 +150,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case "goHome":
       return { ...initialState, step: "home", names: state.names, custom: state.custom };
+
+    case "goTeams":
+      return { ...initialState, step: "teams", names: state.names, custom: state.custom };
+
+    // Moving to another pair (or a new one): nothing from the last pair carries over.
+    case "switchPair":
+      return { ...initialState, names: action.names, step: namesReady(action.names) ? "start" : "names" };
+
+    case "setNames":
+      return { ...state, names: action.names };
 
     // A signed-in couple's names come from their team, so they don't retype them.
     case "useTeamNames":

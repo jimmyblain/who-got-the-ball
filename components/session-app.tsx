@@ -5,7 +5,8 @@ import { GoogleButton, TopicBand } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { loadSession, saveSession } from "@/lib/persist";
 import { currentCategory, currentScenario, initialState, namesReady, sessionReducer } from "@/lib/session";
-import { signInWithGoogle, signOut } from "@/lib/supabase/auth";
+import { signInWithGoogle } from "@/lib/supabase/auth";
+import { pairName } from "@/lib/supabase/pairs";
 import { loadCustomTopics, saveBall, saveConversation, saveCustomTopics } from "@/lib/supabase/saved";
 import { createTeam } from "@/lib/supabase/teams";
 import { HomeScreen } from "./screens/home";
@@ -15,6 +16,7 @@ import { PassScreen } from "./screens/pass";
 import { RevealScreen } from "./screens/reveal";
 import { SaveScreen } from "./screens/save";
 import { StartScreen } from "./screens/start";
+import { TeamsScreen } from "./screens/teams";
 import { TopicScreen } from "./screens/topic";
 import { TurnScreen } from "./screens/turn";
 
@@ -29,6 +31,7 @@ const SCREENS = {
   owner: OwnerScreen,
   ball: BallScreen,
   home: HomeScreen,
+  teams: TeamsScreen,
 };
 
 /**
@@ -86,7 +89,7 @@ export function SessionApp() {
       let teamId = account.team?.id;
       if (!teamId) {
         teamId = await createTeam(state.names);
-        await account.refresh();
+        await account.selectTeam(teamId);
       }
       if (unsavedTopics) dispatch({ type: "linkCustom", ...(await saveCustomTopics(teamId, state)) });
     })()
@@ -110,7 +113,7 @@ export function SessionApp() {
       let teamId = account.team?.id;
       if (!teamId) {
         teamId = await createTeam(state.names);
-        await account.refresh();
+        await account.selectTeam(teamId);
       }
       let conversationId = saved.conversationId;
       if (!conversationId) {
@@ -148,9 +151,9 @@ export function SessionApp() {
   const Current = SCREENS[state.step];
   const category = currentCategory(state);
   const scenario = currentScenario(state);
-  const showTopic = category && scenario && !["start", "names", "topic", "home"].includes(state.step);
+  const showTopic = category && scenario && !["start", "names", "topic", "home", "teams"].includes(state.step);
   const signedIn = account.status === "signed-in";
-  const inFlow = !["start", "home"].includes(state.step);
+  const inFlow = !["start", "home", "teams"].includes(state.step);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -162,16 +165,10 @@ export function SessionApp() {
         </span>
         <nav className="flex items-center gap-[clamp(14px,3vw,28px)]">
           {account.enabled && account.status === "guest" && <HeaderSignIn />}
-          {signedIn && state.step !== "home" && !inFlow && (
-            <HeaderButton onClick={() => dispatch({ type: "goHome" })}>WHO HAS WHAT</HeaderButton>
-          )}
-          {signedIn && !inFlow && (
-            <HeaderButton
-              onClick={() => {
-                void signOut().then(() => dispatch({ type: "reset" }));
-              }}
-            >
-              SIGN OUT
+          {signedIn && !inFlow && state.step !== "teams" && (
+            // The pair in use; opens the teams screen to switch, rename, start a new one or sign out.
+            <HeaderButton label="Your teams and account" onClick={() => dispatch({ type: "goTeams" })}>
+              {account.team ? `${pairName(account.team).toUpperCase()} ▾` : "YOUR TEAMS ▾"}
             </HeaderButton>
           )}
           {inFlow && (
@@ -185,7 +182,7 @@ export function SessionApp() {
               START OVER
             </HeaderButton>
           )}
-          {state.step === "home" && (
+          {(state.step === "home" || state.step === "teams") && (
             <HeaderButton onClick={() => dispatch({ type: "reset" })}>BACK</HeaderButton>
           )}
         </nav>
@@ -216,12 +213,13 @@ function HeaderSignIn() {
   );
 }
 
-function HeaderButton({ children, onClick }: { children: string; onClick: () => void }) {
+function HeaderButton({ children, onClick, label }: { children: string; onClick: () => void; label?: string }) {
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={onClick}
-      className="min-h-11 cursor-pointer bg-transparent p-0 font-mono text-xs tracking-[0.1em] text-muted"
+      className="min-h-11 max-w-[48vw] cursor-pointer truncate bg-transparent p-0 font-mono text-xs tracking-[0.1em] text-muted"
     >
       {children}
     </button>
