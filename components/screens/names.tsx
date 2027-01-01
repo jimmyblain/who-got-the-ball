@@ -13,7 +13,7 @@ export function NamesScreen({ state, dispatch }: ScreenProps) {
   return (
     <Screen>
       <Column className="gap-4.5">
-        <Title>Who&apos;s at the table?</Title>
+        <Title>Who&apos;s on the court?</Title>
         <p className="max-w-[40ch] text-[17px] leading-normal text-muted">
           First names are enough. They&apos;re only used here, to show whose turn it is and who
           said what.

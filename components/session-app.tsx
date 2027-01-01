@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
-import { initialState, sessionReducer } from "@/lib/session";
+import { TopicBand } from "@/components/ui";
+import { currentCategory, currentScenario, initialState, sessionReducer } from "@/lib/session";
+import { BallScreen, OwnerScreen } from "./screens/owner";
 import { NamesScreen } from "./screens/names";
 import { PassScreen } from "./screens/pass";
 import { RevealScreen } from "./screens/reveal";
@@ -16,6 +18,8 @@ const SCREENS = {
   pass: PassScreen,
   turn: TurnScreen,
   reveal: RevealScreen,
+  owner: OwnerScreen,
+  ball: BallScreen,
 };
 
 /**
@@ -40,6 +44,9 @@ export function SessionApp() {
   }, [screenKey]);
 
   const Current = SCREENS[state.step];
+  const category = currentCategory(state);
+  const scenario = currentScenario(state);
+  const showTopic = category && scenario && state.step !== "start" && state.step !== "names" && state.step !== "topic";
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -63,6 +70,7 @@ export function SessionApp() {
           </button>
         )}
       </header>
+      {showTopic && <TopicBand category={category.name} scenario={scenario.text} />}
       <Current state={state} dispatch={dispatch} />
     </div>
   );

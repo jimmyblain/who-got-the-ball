@@ -105,43 +105,120 @@ export function SecondaryButton({
   );
 }
 
-/** The selection ring: an outline when off, a coral dot when on. */
-function Ring({ on }: { on: boolean }) {
+/** The selection mark: a ring for one choice, a square box for several. Coral fill when on. */
+function Ring({ on, square }: { on: boolean; square?: boolean }) {
   return (
     <span
       aria-hidden="true"
       className={cx(
-        "size-[18px] shrink-0 rounded-full",
-        on ? "border-[6px] border-accent" : "border-[1.5px] border-current",
+        "size-[18px] shrink-0",
+        square ? "rounded-[3px]" : "rounded-full",
+        on ? (square ? "border-[9px] border-accent" : "border-[6px] border-accent") : "border-[1.5px] border-current",
       )}
     />
   );
 }
 
-/** A full-width choice row. Use inside an element with role="radiogroup". */
+/**
+ * A full-width choice row. Single choice: use inside role="radiogroup".
+ * With `multi`, it's a checkbox inside role="group".
+ */
 export function OptionRow({
   label,
   checked,
   onSelect,
+  multi,
+  disabled,
 }: {
   label: string;
   checked: boolean;
   onSelect: () => void;
+  multi?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <button
       type="button"
-      role="radio"
+      role={multi ? "checkbox" : "radio"}
       aria-checked={checked}
+      disabled={disabled}
       onClick={onSelect}
       className={cx(
-        "flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-md border-[1.5px] px-4.5 py-2.5 text-left text-[17px] font-medium",
+        "flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-md border-[1.5px] px-4.5 py-2.5 text-left text-[17px] font-medium disabled:cursor-not-allowed disabled:opacity-45",
         checked ? "border-ink bg-ink text-on-accent" : "border-line bg-transparent text-ink",
       )}
     >
-      <Ring on={checked} />
+      <Ring on={checked} square={multi} />
       {label}
     </button>
+  );
+}
+
+/**
+ * The topic being talked about, kept in view from the first handover to the
+ * reveal so nobody loses track of what "this" means in a question.
+ */
+export function TopicBand({ category, scenario }: { category: string; scenario: string }) {
+  return (
+    <div className="border-b border-line bg-surface px-[clamp(20px,4vw,56px)] py-3.5">
+      <p className="mx-auto flex w-full max-w-[1200px] flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-mono text-xs tracking-[0.12em] text-muted uppercase">{category}</span>
+        <span className="font-display text-[clamp(24px,3vw,34px)] leading-[1.05] font-bold uppercase">
+          {scenario}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** A one-line text field with a button beside it, for writing your own topic or scenario. */
+export function AddField({
+  id,
+  label,
+  placeholder,
+  maxLength,
+  button,
+  onAdd,
+}: {
+  id: string;
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  button: string;
+  onAdd: (value: string) => void;
+}) {
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const input = e.currentTarget.elements.namedItem(id) as HTMLInputElement;
+        if (!input.value.trim()) return;
+        onAdd(input.value);
+        input.value = "";
+      }}
+    >
+      <label htmlFor={id} className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <input
+          id={id}
+          name={id}
+          type="text"
+          autoComplete="off"
+          maxLength={maxLength}
+          placeholder={placeholder}
+          className="h-12 min-w-0 grow rounded-md border-[1.5px] border-line bg-surface px-3.5 text-[17px] text-ink placeholder:text-muted/60 focus:border-ink focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="min-h-12 shrink-0 cursor-pointer rounded-md border-[1.5px] border-ink bg-transparent px-4 font-mono text-xs tracking-[0.1em] text-ink uppercase"
+        >
+          {button}
+        </button>
+      </div>
+    </form>
   );
 }
 

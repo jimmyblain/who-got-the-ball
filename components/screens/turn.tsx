@@ -1,6 +1,6 @@
-import { Column, Kicker, OptionRow, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/ui";
-import { QUESTIONS, findScenario, questionOptions } from "@/lib/content";
-import { currentAnswer } from "@/lib/session";
+import { Column, OptionRow, PrimaryButton, Screen, SecondaryButton, Title } from "@/components/ui";
+import { MAX_PICKS, QUESTIONS, questionOptions } from "@/lib/content";
+import { currentPicks } from "@/lib/session";
 import type { ScreenProps } from "./types";
 
 export function TurnScreen({ state, dispatch }: ScreenProps) {
@@ -8,7 +8,8 @@ export function TurnScreen({ state, dispatch }: ScreenProps) {
   const me = turn === 0 ? names.a : names.b;
   const other = turn === 0 ? names.b : names.a;
   const q = QUESTIONS[question];
-  const answer = currentAnswer(state);
+  const picks = currentPicks(state);
+  const full = q.multi && picks.length >= MAX_PICKS;
   const last = question === QUESTIONS.length - 1;
   const nextLabel = !last ? "Next question" : turn === 0 ? "I'm done" : "See it together";
 
@@ -30,32 +31,41 @@ export function TurnScreen({ state, dispatch }: ScreenProps) {
 
       <Screen>
         <Column className="gap-4">
-          {/* The question says "this", so name the topic being answered. */}
-          <Kicker>{findScenario(state.scenarioId)?.text}</Kicker>
           <Title>{q.title}</Title>
           <p className="max-w-[40ch] text-base leading-normal text-muted">
+            {q.multi ? `Pick up to ${MAX_PICKS}. ` : ""}
             {other} won&apos;t see this until the reveal. Go with your gut.
           </p>
         </Column>
 
         <Column className="gap-2">
-          <div role="radiogroup" aria-label={q.title} className="flex flex-col gap-2">
-            {questionOptions(q.key, names).map((o) => (
-              <OptionRow
-                key={o.key}
-                label={o.label}
-                checked={answer === o.key}
-                onSelect={() => dispatch({ type: "answer", key: q.key, value: o.key })}
-              />
-            ))}
+          <div role={q.multi ? "group" : "radiogroup"} aria-label={q.title} className="flex flex-col gap-2">
+            {questionOptions(q.key, names).map((o) => {
+              const on = picks.includes(o.key);
+              return (
+                <OptionRow
+                  key={o.key}
+                  label={o.label}
+                  checked={on}
+                  multi={q.multi}
+                  disabled={full && !on}
+                  onSelect={() => dispatch({ type: "answer", key: q.key, value: o.key })}
+                />
+              );
+            })}
           </div>
+          {q.multi && (
+            <p className="font-mono text-xs tracking-[0.1em] text-muted uppercase" aria-live="polite">
+              {picks.length} of {MAX_PICKS} picked
+            </p>
+          )}
           <div className="mt-3 flex gap-2">
             {question > 0 && (
               <SecondaryButton className="min-h-[60px]" onClick={() => dispatch({ type: "back" })}>
                 Back
               </SecondaryButton>
             )}
-            <PrimaryButton className="grow" disabled={!answer} onClick={() => dispatch({ type: "next" })}>
+            <PrimaryButton className="grow" disabled={picks.length === 0} onClick={() => dispatch({ type: "next" })}>
               {nextLabel}
             </PrimaryButton>
           </div>

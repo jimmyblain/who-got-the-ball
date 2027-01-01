@@ -14,7 +14,8 @@ export type Scenario = {
 };
 
 export type Category = {
-  slug: "finances" | "household" | "emotional";
+  /** Built-in slugs are stable; topics a couple makes themselves get a "custom-" slug. */
+  slug: string;
   name: string;
   description: string;
   prompt: string;
@@ -69,13 +70,14 @@ export const CATEGORIES: Category[] = [
  * the options are the two names rather than "Me" / "You". The keys point at a
  * player slot, which means two answers can be compared directly.
  */
-export type WhoKey = "player_a" | "player_b" | "both_dropped" | "not_sure";
+export type WhoKey = "player_a" | "player_b" | "both_share" | "nobody" | "not_sure";
 
 export function whoOptions(names: { a: string; b: string }): { key: WhoKey; label: string }[] {
   return [
     { key: "player_a", label: names.a },
     { key: "player_b", label: names.b },
-    { key: "both_dropped", label: "We both let it drop" },
+    { key: "both_share", label: "We share it" },
+    { key: "nobody", label: "Nobody has it" },
     { key: "not_sure", label: "I'm not sure" },
   ];
 }
@@ -98,23 +100,33 @@ export const EXPECTATION_OPTIONS = [
   { key: "meet_halfway", label: "Meet me halfway" },
 ] as const;
 
-export type WhyKey = (typeof WHY_OPTIONS)[number]["key"];
-export type ExpectationKey = (typeof EXPECTATION_OPTIONS)[number]["key"];
+/** How many options someone can pick on a multi-select question. */
+export const MAX_PICKS = 3;
 
+/** "who" takes one answer; "why" and "expectation" take up to MAX_PICKS. */
 export type Answers = {
   who?: WhoKey;
-  why?: WhyKey;
-  expectation?: ExpectationKey;
+  why: string[];
+  expectation: string[];
 };
 
 export type QuestionKey = keyof Answers;
 
+export const emptyAnswers = (): Answers => ({ why: [], expectation: [] });
+
 /** The three questions each person answers, in order. */
-export const QUESTIONS: { key: QuestionKey; title: string; revealLabel: string }[] = [
-  { key: "who", title: "Who's holding this right now?", revealLabel: "Who" },
-  { key: "why", title: "Why does it feel that way?", revealLabel: "Why" },
-  { key: "expectation", title: "What would help most?", revealLabel: "Hoping for" },
+export const QUESTIONS: { key: QuestionKey; title: string; revealLabel: string; multi: boolean }[] = [
+  { key: "who", title: "Who's holding this right now?", revealLabel: "Who", multi: false },
+  { key: "why", title: "Why does it feel that way?", revealLabel: "Why", multi: true },
+  { key: "expectation", title: "What would help most?", revealLabel: "Hoping for", multi: true },
 ];
+
+/** The answer to one question as a list of option keys (empty when unanswered). */
+export function picked(answers: Answers, key: QuestionKey): string[] {
+  const value = answers[key];
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
 
 export function questionOptions(
   key: QuestionKey,
@@ -125,16 +137,16 @@ export function questionOptions(
   return EXPECTATION_OPTIONS;
 }
 
-export function findCategory(slug: string | null): Category | undefined {
-  return CATEGORIES.find((c) => c.slug === slug);
-}
-
-export function findScenario(id: string | null): Scenario | undefined {
-  return CATEGORIES.flatMap((c) => c.scenarios).find((s) => s.id === id);
-}
-
-/** Conversation starters shown with the reveal. */
+/**
+ * Conversation starters shown while you talk it through. Each opens with "I" so it
+ * speaks from the person's own view rather than pointing at the other.
+ */
 export const CONVERSATION_STARTERS = [
   "I think I've been feeling like you were putting the ball on me, and I don't really know how to respond.",
   "I think I've been waiting for you to take the ball on this, but I haven't clearly said that.",
+  "I feel stretched thin on this one, and I'd like us to figure out who's holding it.",
+  "I thought we had an understanding about this, and I'm realizing we might see it differently.",
+  "I understood this was mine to handle, and I'm not sure that's working for me anymore.",
+  "I see this slipping through the cracks, and I don't want it to come between us.",
+  "I feel unsure where I stand on this, and I'd really like to hear how you see it.",
 ] as const;
