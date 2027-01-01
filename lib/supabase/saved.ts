@@ -213,3 +213,46 @@ export function nextCheckIn(ball: BallWithHistory): Date | null {
   }
   return due;
 }
+
+/** Renames or deletes one of the couple's own topics or scenarios in their account. */
+export async function renameCustomCategory(id: string, name: string) {
+  ok(await createClient().from("custom_categories").update({ name }).eq("id", id));
+}
+export async function deleteCustomCategory(id: string) {
+  // Its scenarios go with it (on delete cascade); past conversations keep their wording.
+  ok(await createClient().from("custom_categories").delete().eq("id", id));
+}
+export async function renameCustomScenario(id: string, text: string) {
+  ok(await createClient().from("custom_scenarios").update({ text }).eq("id", id));
+}
+export async function deleteCustomScenario(id: string) {
+  ok(await createClient().from("custom_scenarios").delete().eq("id", id));
+}
+
+/** Deletes a ball with its holders and check-ins, and the conversation it came from. */
+export async function deleteBall(ball: BallWithHistory) {
+  const supabase = createClient();
+  ok(await supabase.from("balls").delete().eq("id", ball.id));
+  if (ball.conversation_id) ok(await supabase.from("conversations").delete().eq("id", ball.conversation_id));
+}
+
+export type PastConversation = Tables<"conversations"> & { conversation_answers: Tables<"conversation_answers">[] };
+
+/** Saved conversations that didn't go on to a ball (for example, stopped before naming an owner). */
+export async function listLooseConversations(teamId: string): Promise<PastConversation[]> {
+  const supabase = createClient();
+  const [convs, balls] = await Promise.all([
+    supabase
+      .from("conversations")
+      .select("*, conversation_answers(*)")
+      .eq("team_id", teamId)
+      .order("created_at", { ascending: false }),
+    supabase.from("balls").select("conversation_id").eq("team_id", teamId),
+  ]);
+  const withBall = new Set(check(balls).map((b) => b.conversation_id));
+  return check(convs).filter((c) => !withBall.has(c.id));
+}
+
+export async function deleteConversation(id: string) {
+  ok(await createClient().from("conversations").delete().eq("id", id));
+}

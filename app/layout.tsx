@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow, Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
+import { Barlow, Barlow_Condensed, IBM_Plex_Mono, Roboto } from "next/font/google";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -20,6 +20,13 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
+// Only for the Google sign-in button, which Google's branding asks to set in Roboto Medium.
+const roboto = Roboto({
+  subsets: ["latin"],
+  weight: ["500"],
+  variable: "--font-roboto",
+});
+
 export const metadata: Metadata = {
   title: "Who's Got The Ball?",
   description:
@@ -32,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable} ${plexMono.variable}`}>
+    <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable} ${plexMono.variable} ${roboto.variable}`}>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

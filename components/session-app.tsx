@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import { TopicBand } from "@/components/ui";
+import { GoogleButton, TopicBand } from "@/components/ui";
 import { useAccount } from "@/lib/account";
 import { loadSession, saveSession } from "@/lib/persist";
-import { currentCategory, currentScenario, initialState, sessionReducer } from "@/lib/session";
-import { signOut } from "@/lib/supabase/auth";
+import { currentCategory, currentScenario, initialState, namesReady, sessionReducer } from "@/lib/session";
+import { signInWithGoogle, signOut } from "@/lib/supabase/auth";
 import { loadCustomTopics, saveBall, saveConversation, saveCustomTopics } from "@/lib/supabase/saved";
 import { createTeam } from "@/lib/supabase/teams";
 import { HomeScreen } from "./screens/home";
@@ -68,11 +68,38 @@ export function SessionApp() {
     if (namesEmpty && a && b) dispatch({ type: "useTeamNames", names: { a: a.name, b: b.name } });
   }, [team, namesEmpty]);
 
-  // Once signed in, save the conversation (and then the ball) as the couple reaches those steps.
+  // Signing in partway through keeps what's been made so far: once there are two
+  // names, make the team, then save any topics the couple wrote themselves.
   const [syncError, setSyncError] = useState(false);
   const syncing = useRef(false);
+  const [topicSync, setTopicSync] = useState(0);
+  const savingTopics = useRef(false);
+  const unsavedTopics =
+    state.custom.categories.some((c) => !c.dbId) || state.custom.scenarios.some((s) => !s.dbId);
+  const canMakeTeam = namesReady(state.names) && state.step !== "start" && state.step !== "names";
   useEffect(() => {
-    if (account.status !== "signed-in" || syncing.current) return;
+    if (account.status !== "signed-in" || savingTopics.current || syncing.current) return;
+    if (!account.team && !canMakeTeam) return;
+    if (account.team && !unsavedTopics) return;
+    savingTopics.current = true;
+    (async () => {
+      let teamId = account.team?.id;
+      if (!teamId) {
+        teamId = await createTeam(state.names);
+        await account.refresh();
+      }
+      if (unsavedTopics) dispatch({ type: "linkCustom", ...(await saveCustomTopics(teamId, state)) });
+    })()
+      .catch(() => setSyncError(true))
+      .finally(() => {
+        savingTopics.current = false;
+        setTopicSync((n) => n + 1);
+      });
+  }, [account, state, unsavedTopics, canMakeTeam, topicSync]);
+
+  // Once signed in, save the conversation (and then the ball) as the couple reaches those steps.
+  useEffect(() => {
+    if (account.status !== "signed-in" || syncing.current || savingTopics.current) return;
     const { step, saved, owner } = state;
     const needConversation = (step === "save" || step === "owner" || step === "ball") && !saved.conversationId;
     const needBall = step === "ball" && owner !== null && !saved.ballId;
@@ -134,6 +161,7 @@ export function SessionApp() {
           the ball
         </span>
         <nav className="flex items-center gap-[clamp(14px,3vw,28px)]">
+          {account.enabled && account.status === "guest" && <HeaderSignIn />}
           {signedIn && state.step !== "home" && !inFlow && (
             <HeaderButton onClick={() => dispatch({ type: "goHome" })}>WHO HAS WHAT</HeaderButton>
           )}
@@ -170,6 +198,21 @@ export function SessionApp() {
       )}
       <Current state={state} dispatch={dispatch} account={account} />
     </div>
+  );
+}
+
+/** Always in the top bar for guests, so they can save what they've made at any point. */
+function HeaderSignIn() {
+  const [busy, setBusy] = useState(false);
+  return (
+    <GoogleButton
+      shortLabel="Sign in"
+      busy={busy}
+      onClick={() => {
+        setBusy(true);
+        signInWithGoogle("/").catch(() => setBusy(false));
+      }}
+    />
   );
 }
 
