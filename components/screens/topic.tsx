@@ -70,7 +70,7 @@ export function TopicScreen({ state, dispatch, account }: ScreenProps) {
         <div className="flex flex-col gap-2">{builtIn.map(categoryButton)}</div>
 
         {own.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-line pt-4.5">
+          <div className="wgtb-stagger flex flex-col gap-2 border-t border-line pt-4.5">
             {own.map((c) =>
               editing === c.slug ? (
                 <EditRow
@@ -112,7 +112,7 @@ export function TopicScreen({ state, dispatch, account }: ScreenProps) {
           onAdd={(name) => dispatch({ type: "addCategory", name })}
         />
         {error && (
-          <p role="alert" className="text-[15px] text-accent">
+          <p role="alert" className="animate-appear animate-appear text-[15px] text-accent">
             That change didn&apos;t save. Check your connection and try again.
           </p>
         )}
@@ -120,12 +120,13 @@ export function TopicScreen({ state, dispatch, account }: ScreenProps) {
 
       <Column className="gap-2.5">
         {category ? (
-          <>
-            <h2 id="scenario-prompt" className="mb-1.5 font-mono text-xs font-medium tracking-[0.12em] text-muted uppercase">
+          // Keyed by topic so a new list of scenarios eases in when the topic changes.
+          <div key={category.slug} className="flex flex-col gap-2.5">
+            <h2 id="scenario-prompt" className="mb-1.5 animate-appear font-mono text-xs font-medium tracking-[0.12em] text-muted uppercase">
               {category.prompt}
             </h2>
             {category.scenarios.length > 0 && (
-              <div role="radiogroup" aria-labelledby="scenario-prompt" className="flex flex-col border-t-[1.5px] border-ink">
+              <div role="radiogroup" aria-labelledby="scenario-prompt" className="wgtb-stagger flex flex-col border-t-[1.5px] border-ink">
                 {builtInScenarios.map((s) => (
                   <ListOption
                     key={s.id}
@@ -197,7 +198,7 @@ export function TopicScreen({ state, dispatch, account }: ScreenProps) {
             >
               This one
             </PrimaryButton>
-          </>
+          </div>
         ) : (
           <p className="border-t border-line py-5 text-base leading-normal text-muted">
             Pick an area first, then the thing inside it you want to talk about. If yours isn&apos;t here, make
@@ -242,7 +243,7 @@ function EditRow({
   const small = "min-h-11 cursor-pointer rounded-md border-[1.5px] px-3.5 font-mono text-xs tracking-[0.1em] uppercase";
   return (
     <form
-      className="flex flex-col gap-2 rounded-md border-[1.5px] border-ink p-3"
+      className="flex animate-appear flex-col gap-2 rounded-md border-[1.5px] border-ink p-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (text.trim()) onSave(text);

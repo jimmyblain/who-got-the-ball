@@ -79,7 +79,7 @@ export function NamesScreen({ state, dispatch, account }: ScreenProps) {
           </div>
         ))}
         {error && (
-          <p role="alert" className="text-[15px] text-accent">
+          <p role="alert" className="animate-appear text-[15px] text-accent">
             The new names didn&apos;t save. Check your connection and try again.
           </p>
         )}

@@ -1,10 +1,19 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { GoogleButton, TopicBand } from "@/components/ui";
 import { useAccount } from "@/lib/account";
+import { withTransition } from "@/lib/motion";
 import { loadSession, saveSession } from "@/lib/persist";
-import { currentCategory, currentScenario, initialState, namesReady, sessionReducer } from "@/lib/session";
+import {
+  currentCategory,
+  currentScenario,
+  initialState,
+  namesReady,
+  sessionReducer,
+  type SessionAction,
+  type SessionState,
+} from "@/lib/session";
 import { signInWithGoogle } from "@/lib/supabase/auth";
 import { pairName } from "@/lib/supabase/pairs";
 import { loadCustomTopics, saveBall, saveConversation, saveCustomTopics } from "@/lib/supabase/saved";
@@ -39,8 +48,24 @@ const SCREENS = {
  * steps changes in-memory state only, so the browser's back button leaves the
  * app rather than stepping into the other person's answers.
  */
+/** Which "page" a state is on: a new step, turn or question is a new screen. */
+const screenKeyOf = (s: SessionState) => `${s.step}-${s.turn}-${s.question}`;
+
 export function SessionApp() {
-  const [state, dispatch] = useReducer(sessionReducer, initialState);
+  const [state, rawDispatch] = useReducer(sessionReducer, initialState);
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // When an action moves to a new screen, run it inside a view transition so the
+  // old screen fades out and the new one settles in (see globals.css). Browsers
+  // without view transitions just swap, and the new screen still rises in.
+  const dispatch = useCallback((action: SessionAction) => {
+    const before = stateRef.current;
+    if (screenKeyOf(sessionReducer(before, action)) === screenKeyOf(before)) rawDispatch(action);
+    else withTransition(() => rawDispatch(action));
+  }, []);
   const account = useAccount();
   const isFirstRender = useRef(true);
   const restored = useRef(false);
@@ -48,7 +73,7 @@ export function SessionApp() {
   // Pick up where this tab left off (after a refresh or coming back from sign-in).
   useEffect(() => {
     const saved = loadSession();
-    if (saved) dispatch({ type: "restore", state: saved });
+    if (saved) rawDispatch({ type: "restore", state: saved });
     restored.current = true;
   }, []);
 
@@ -58,17 +83,23 @@ export function SessionApp() {
 
   // A signed-in couple gets their names and their own topics from the account.
   const team = account.team;
+  const teamId = team?.id;
   useEffect(() => {
-    if (!team) return;
-    loadCustomTopics(team.id)
-      .then((custom) => dispatch({ type: "loadCustom", custom }))
+    if (!teamId) return;
+    // A slow answer for a team that's no longer in use must not land in this one.
+    let current = true;
+    loadCustomTopics(teamId)
+      .then((custom) => current && rawDispatch({ type: "loadCustom", custom }))
       .catch(() => {});
-  }, [team]);
+    return () => {
+      current = false;
+    };
+  }, [teamId]);
 
   const namesEmpty = !state.names.a && !state.names.b && state.step !== "names";
   useEffect(() => {
     const [a, b] = team?.partners ?? [];
-    if (namesEmpty && a && b) dispatch({ type: "useTeamNames", names: { a: a.name, b: b.name } });
+    if (namesEmpty && a && b) rawDispatch({ type: "useTeamNames", names: { a: a.name, b: b.name } });
   }, [team, namesEmpty]);
 
   // Signing in partway through keeps what's been made so far: once there are two
@@ -91,7 +122,7 @@ export function SessionApp() {
         teamId = await createTeam(state.names);
         await account.selectTeam(teamId);
       }
-      if (unsavedTopics) dispatch({ type: "linkCustom", ...(await saveCustomTopics(teamId, state)) });
+      if (unsavedTopics) rawDispatch({ type: "linkCustom", ...(await saveCustomTopics(teamId, state)) });
     })()
       .catch(() => setSyncError(true))
       .finally(() => {
@@ -119,14 +150,14 @@ export function SessionApp() {
       if (!conversationId) {
         const links = await saveCustomTopics(teamId, state);
         const linkAction = { type: "linkCustom", ...links } as const;
-        dispatch(linkAction);
+        rawDispatch(linkAction);
         conversationId = await saveConversation(teamId, sessionReducer(state, linkAction));
-        dispatch({ type: "savedConversation", id: conversationId });
+        rawDispatch({ type: "savedConversation", id: conversationId });
       }
       if (step === "save") dispatch({ type: "continueToOwner" });
       if (needBall && owner !== null) {
         const topic = currentScenario(state)?.text ?? "";
-        dispatch({ type: "savedBall", id: await saveBall(teamId, conversationId, topic, owner) });
+        rawDispatch({ type: "savedBall", id: await saveBall(teamId, conversationId, topic, owner) });
       }
       setSyncError(false);
     })()
@@ -134,12 +165,12 @@ export function SessionApp() {
       .finally(() => {
         syncing.current = false;
       });
-  }, [account, state]);
+  }, [account, state, dispatch]);
 
   // Each step and question is a new "page": start at the top and move focus to
   // its title so screen readers announce it.
-  const screenKey = `${state.step}-${state.turn}-${state.question}`;
-  useEffect(() => {
+  const screenKey = screenKeyOf(state);
+  useLayoutEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false;
       return;
@@ -157,7 +188,7 @@ export function SessionApp() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-line px-[clamp(20px,4vw,56px)] py-4">
+      <header className="wgtb-header flex items-center justify-between gap-4 border-b border-line px-[clamp(20px,4vw,56px)] py-4">
         <span className="font-display text-[22px] leading-[0.9] font-extrabold uppercase">
           Who&apos;s got
           <br />
@@ -193,7 +224,10 @@ export function SessionApp() {
           Something went wrong saving this to your account. Check your connection, then refresh to try again.
         </p>
       )}
-      <Current state={state} dispatch={dispatch} account={account} />
+      {/* Keyed per screen so each new screen plays its entrance. */}
+      <div key={screenKey} className="wgtb-screen">
+        <Current state={state} dispatch={dispatch} account={account} />
+      </div>
     </div>
   );
 }

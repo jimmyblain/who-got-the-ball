@@ -40,7 +40,7 @@ export function SaveScreen({ dispatch, account }: ScreenProps) {
 
       <Column className="gap-3">
         {failed && (
-          <p role="alert" className="text-[15px] leading-normal text-accent">
+          <p role="alert" className="animate-appear text-[15px] leading-normal text-accent">
             Sign-in didn&apos;t go through. You can try again.
           </p>
         )}

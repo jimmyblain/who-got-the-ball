@@ -58,7 +58,7 @@ export function TeamsScreen({ dispatch, account }: ScreenProps) {
       </section>
 
       <section className="flex min-w-0 flex-[1_1_420px] flex-col gap-3">
-        <ul className="flex flex-col border-t-[1.5px] border-ink">
+        <ul className="wgtb-stagger flex flex-col border-t-[1.5px] border-ink">
           {account.teams.map((t) => {
             const current = t.id === account.team?.id;
             return (
@@ -108,7 +108,7 @@ export function TeamsScreen({ dispatch, account }: ScreenProps) {
           })}
         </ul>
         {error && (
-          <p role="alert" className="text-[15px] text-accent">
+          <p role="alert" className="animate-appear text-[15px] text-accent">
             That didn&apos;t save. Check your connection and try again.
           </p>
         )}

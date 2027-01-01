@@ -39,7 +39,7 @@ export function TurnScreen({ state, dispatch }: ScreenProps) {
         </Column>
 
         <Column className="gap-2">
-          <div role={q.multi ? "group" : "radiogroup"} aria-label={q.title} className="flex flex-col gap-2">
+          <div role={q.multi ? "group" : "radiogroup"} aria-label={q.title} className="wgtb-stagger flex flex-col gap-2">
             {questionOptions(q.key, names).map((o) => {
               const on = picks.includes(o.key);
               return (

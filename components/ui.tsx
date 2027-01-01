@@ -75,13 +75,15 @@ export function PrimaryButton({
     <button
       type="button"
       className={cx(
-        "flex min-h-[60px] cursor-pointer items-center justify-between gap-7 rounded-md bg-accent px-5.5 text-left font-display text-2xl leading-none font-extrabold text-on-accent uppercase disabled:cursor-not-allowed disabled:opacity-45",
+        "flex min-h-[60px] cursor-pointer items-center justify-between gap-7 rounded-md bg-accent px-5.5 text-left font-display text-2xl leading-none font-extrabold text-on-accent uppercase hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45 [&:not(:disabled):hover>span:last-child]:translate-x-1",
         className,
       )}
       {...props}
     >
       <span>{children}</span>
-      <span aria-hidden="true">→</span>
+      <span aria-hidden="true" className="transition-transform duration-300 ease-soft">
+        →
+      </span>
     </button>
   );
 }
@@ -95,7 +97,7 @@ export function SecondaryButton({
     <button
       type="button"
       className={cx(
-        "min-h-12 cursor-pointer rounded-md border-[1.5px] border-line bg-transparent px-4.5 font-mono text-xs tracking-[0.1em] text-ink uppercase",
+        "min-h-12 cursor-pointer rounded-md border-[1.5px] border-line bg-transparent px-4.5 font-mono text-xs tracking-[0.1em] text-ink uppercase hover:border-muted disabled:cursor-not-allowed disabled:opacity-45",
         className,
       )}
       {...props}
@@ -111,7 +113,7 @@ function Ring({ on, square }: { on: boolean; square?: boolean }) {
     <span
       aria-hidden="true"
       className={cx(
-        "size-[18px] shrink-0",
+        "size-[18px] shrink-0 transition-[border-width,border-color] duration-300 ease-soft",
         square ? "rounded-[3px]" : "rounded-full",
         on ? (square ? "border-[9px] border-accent" : "border-[6px] border-accent") : "border-[1.5px] border-current",
       )}
@@ -145,7 +147,7 @@ export function OptionRow({
       onClick={onSelect}
       className={cx(
         "flex min-h-[60px] cursor-pointer items-center gap-3.5 rounded-md border-[1.5px] px-4.5 py-2.5 text-left text-[17px] font-medium disabled:cursor-not-allowed disabled:opacity-45",
-        checked ? "border-ink bg-ink text-on-accent" : "border-line bg-transparent text-ink",
+        checked ? "border-ink bg-ink text-on-accent" : "border-line bg-transparent text-ink hover:border-muted",
       )}
     >
       <Ring on={checked} square={multi} />
@@ -160,7 +162,7 @@ export function OptionRow({
  */
 export function TopicBand({ category, scenario }: { category: string; scenario: string }) {
   return (
-    <div className="border-b border-line bg-surface px-[clamp(20px,4vw,56px)] py-3.5">
+    <div className="wgtb-topic border-b border-line bg-surface px-[clamp(20px,4vw,56px)] py-3.5">
       <p className="mx-auto flex w-full max-w-[1200px] flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-mono text-xs tracking-[0.12em] text-muted uppercase">{category}</span>
         <span className="font-display text-[clamp(24px,3vw,34px)] leading-[1.05] font-bold uppercase">
@@ -238,7 +240,7 @@ export function ListOption({
       role="radio"
       aria-checked={checked}
       onClick={onSelect}
-      className="flex min-h-14 cursor-pointer items-center gap-3.5 border-b border-line bg-transparent px-1 py-2 text-left text-[17px] text-ink"
+      className="flex min-h-14 cursor-pointer items-center gap-3.5 border-b border-line bg-transparent px-1 py-2 text-left text-[17px] text-ink hover:border-muted"
     >
       <Ring on={checked} />
       {label}
